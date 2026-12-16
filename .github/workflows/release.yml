@@ -1,0 +1,97 @@
+# Push a tag vX.Y.Z (use `npm run release -- X.Y.Z`) to build the Windows
+# installer and publish it, signed, with latest.json for the in-app updater.
+#
+# Installers go to the PUBLIC repo <owner>/sap-learning-hub-releases so the app
+# can download updates without a login; this code repo stays private.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   RELEASES_TOKEN              fine-grained token, Contents: read and write on the releases repo
+#   TAURI_SIGNING_PRIVATE_KEY   updater signing key (matches the pubkey in src-tauri/tauri.conf.json)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  optional, empty if the key has no password
+# Variable (optional): RELEASE_REPO, default sap-learning-hub-releases
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RELEASE_REPO: ${{ vars.RELEASE_REPO || 'sap-learning-hub-releases' }}
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag must match the app version
+        shell: bash
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} but app version is $v. Use npm run release -- <version>."
+            exit 1
+          fi
+
+      - name: Release notes from commits since the previous tag
+        id: notes
+        shell: bash
+        run: |
+          prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range=${prev:+$prev..}${GITHUB_REF_NAME}
+          {
+            echo 'body<<NOTES_EOF'
+            echo "## What's new"
+            git log --no-merges --pretty='- %s' "$range"
+            echo
+            echo "Install: download SAP-Learning-Hub_*_x64-setup.exe below. Installed apps update themselves from Settings > About."
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Point the updater at the releases repo
+        shell: bash
+        run: |
+          node -e "
+            const fs = require('fs');
+            const p = 'src-tauri/tauri.conf.json';
+            const c = JSON.parse(fs.readFileSync(p, 'utf8'));
+            c.plugins.updater.endpoints = ['https://github.com/${{ github.repository_owner }}/${RELEASE_REPO}/releases/latest/download/latest.json'];
+            fs.writeFileSync(p, JSON.stringify(c, null, 2));
+          "
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - name: Build, sign and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          owner: ${{ github.repository_owner }}
+          repo: ${{ env.RELEASE_REPO }}
+          tagName: ${{ github.ref_name }}
+          releaseName: SAP Learning Hub ${{ github.ref_name }}
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseCommitish: main
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          assetNamePattern: SAP-Learning-Hub_[version]_[arch][setup][ext]
+          args: --bundles nsis
