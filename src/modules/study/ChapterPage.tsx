@@ -6,6 +6,8 @@ import { useHub, type View } from "../../store/hub";
 import { Icon, WordIcon } from "../../app/icons";
 import { Btn, Chip, PageHead } from "../../app/ui";
 import { openInWord } from "./StudyHome";
+import { useStudyActions } from "./actions";
+import { useTab } from "../../app/ui";
 
 export function ChapterPage({ view }: { view: Extract<View, { kind: "chapter" }> }) {
   const chapter = useHub((s) => s.data.chapters.find((c) => c.path === view.path));
@@ -15,6 +17,11 @@ export function ChapterPage({ view }: { view: Extract<View, { kind: "chapter" }>
   const modified = chapter?.modified ?? null;
   const pushed = sync?.last_synced_at && modified && sync.last_synced_at >= modified;
   const missing = useHub((s) => s.loaded.study) && !chapter;
+  const tab = useTab();
+  const acts = useStudyActions({
+    onChapterRenamed: (c) => tab.nav({ kind: "chapter", path: c.path, title: c.title, topic: c.topic, dir: c.dir }),
+    onDeleted: () => (tab.canBack ? tab.back() : tab.nav({ kind: "module", module: "study" })),
+  });
 
   return (
     <>
@@ -30,7 +37,10 @@ export function ChapterPage({ view }: { view: Extract<View, { kind: "chapter" }>
             Open in Word
           </button>
           <Btn icon="folder" onClick={() => void api.revealInExplorer(view.path)}>Show in folder</Btn>
+          {chapter && <Btn icon="edit" onClick={() => acts.renameChapter(chapter)}>Rename</Btn>}
+          {chapter && <Btn icon="trash" onClick={() => acts.deleteChapter(chapter)}>Delete</Btn>}
         </div>
+        {acts.dialog}
         <div className="row" style={{ justifyContent: "center", marginTop: 22, gap: 8 }}>
           {modified && <Chip tone="ok" icon="check">Saved in Word {relative(modified)}</Chip>}
           {sync && (pushed ? (

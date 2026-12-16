@@ -6,6 +6,7 @@ import { useHub } from "../../store/hub";
 import { WordIcon } from "../../app/icons";
 import { Btn, Card, Empty, errText, Loading, PageHead, rise, useOpener, useTab, openItems } from "../../app/ui";
 import { chapterView, openInWord } from "./StudyHome";
+import { useStudyActions } from "./actions";
 import type { ChapterSummary } from "../../lib/types";
 
 export function TopicPage({ dir, name }: { dir: string; name: string }) {
@@ -24,6 +25,11 @@ export function TopicPage({ dir, name }: { dir: string; name: string }) {
   useEffect(() => ensure("study"), [ensure]);
 
   const chapters = all.filter((c) => c.dir.startsWith(`${dir}/`));
+  const topic = { name, dir, chapter_count: chapters.length, modified: null };
+  const acts = useStudyActions({
+    onTopicRenamed: (t) => tab.nav({ kind: "topic", dir: t.dir, name: t.name }),
+    onDeleted: () => undefined,
+  });
 
   const rename = async (c: ChapterSummary) => {
     const t = draft.trim();
@@ -52,16 +58,6 @@ export function TopicPage({ dir, name }: { dir: string; name: string }) {
     }
   };
 
-  const del = async (c: ChapterSummary) => {
-    try {
-      const trash = await api.deletePath(c.dir);
-      await reload("study");
-      toast(`Moved “${c.title}” to the bin`, "ok", { label: "Undo", run: () => void api.restoreTrash(trash).then(() => reload("study")) });
-    } catch (e) {
-      toast(errText(e), "bad");
-    }
-  };
-
   const menu = (c: ChapterSummary, e: React.MouseEvent) => {
     e.preventDefault();
     showMenu(e.clientX, e.clientY, [
@@ -71,7 +67,7 @@ export function TopicPage({ dir, name }: { dir: string; name: string }) {
       { label: "Rename", icon: "edit", run: () => { setDraft(c.title); setRenaming(c.dir); } },
       { label: "Show in folder", icon: "folder", run: () => void api.revealInExplorer(c.path) },
       { divider: true },
-      { label: "Move to bin", icon: "trash", danger: true, run: () => void del(c) },
+      { label: "Move to bin…", icon: "trash", danger: true, run: () => acts.deleteChapter(c) },
     ], c.title);
   };
 
@@ -86,6 +82,8 @@ export function TopicPage({ dir, name }: { dir: string; name: string }) {
         )}
         sub={`${chapters.length} chapter${chapters.length === 1 ? "" : "s"} · folder ${dir}/`}
       >
+        <Btn icon="edit" onClick={() => acts.renameTopic(topic)}>Rename topic</Btn>
+        <Btn icon="trash" onClick={() => acts.deleteTopic(topic, chapters.length)}>Delete topic</Btn>
         <Btn icon="folder" onClick={() => void api.revealInExplorer(dir)}>Show in folder</Btn>
         <Btn primary icon="plus" onClick={() => tab.nav({ kind: "new-chapter", topic: name })}>New chapter</Btn>
       </PageHead>
@@ -114,12 +112,15 @@ export function TopicPage({ dir, name }: { dir: string; name: string }) {
                   )}
                 </div>
                 <span className="small muted" style={{ width: 130 }}>saved {relative(c.modified)}</span>
+                <Btn small ghost icon="edit" title="Rename chapter" onClick={(e) => { e.stopPropagation(); acts.renameChapter(c); }} />
+                <Btn small ghost icon="trash" title="Move chapter to bin" onClick={(e) => { e.stopPropagation(); acts.deleteChapter(c); }} />
                 <Btn small onClick={(e) => { e.stopPropagation(); void openInWord(c.path); }}>Open in Word</Btn>
               </div>
             );
           })}
         </div>
       )}
+      {acts.dialog}
       <div className="small muted" style={{ marginTop: 10 }}>Double-click a title to rename: the Word file and folder are renamed with it. Right-click for more.</div>
     </>
   );

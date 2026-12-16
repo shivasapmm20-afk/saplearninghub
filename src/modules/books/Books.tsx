@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { str, titleCase } from "../../lib/fm";
 import { recordView, useHub } from "../../store/hub";
 import { Icon } from "../../app/icons";
-import { Btn, Card, Chip, Empty, errText, Field, Loading, Modal, PageHead, rise, Seg, useOpener, useTab } from "../../app/ui";
+import { binRecord, Btn, Card, Chip, Empty, errText, Field, Loading, Modal, PageHead, rise, Seg, useOpener, useTab } from "../../app/ui";
 import type { Rec } from "../../lib/records";
 
 const COVERS = ["#0f8b8d", "#6b4fbb", "#d9622b", "#2e8540", "#c2185b", "#455a64", "#0a6ed1", "#8e6c00"];
@@ -80,7 +80,7 @@ export function Books() {
           {tree.map((d) => {
             const depth = d.split("/").length - 2;
             return (
-              <button key={d} className={`folder fbtn ${folder === d ? "on" : ""}`} style={{ paddingLeft: 14 + depth * 18 }} onClick={() => setFolder(d)}>
+              <button key={d} className={`folder fbtn ${folder === d ? "on" : ""}`} style={{ paddingLeft: 14 + depth * 18 }} onClick={() => setFolder(d)} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, [{ label: "Open folder", icon: "arrow", run: () => setFolder(d) }, { label: "Show in Explorer", icon: "folder", run: () => void api.revealInExplorer(d) }, { divider: true }, { label: "Move folder to bin", icon: "trash", danger: true, run: () => { if (folder.startsWith(d)) setFolder("08-books"); void binRecord(d, `folder ${titleCase(d.split("/").pop()!)} (${count(d)} book${count(d) === 1 ? "" : "s"})`); } }], titleCase(d.split("/").pop()!)); }}>
                 <Icon name="folder" /><span className="grow small trunc" style={{ fontWeight: 500 }}>{titleCase(d.split("/").pop()!)}</span><span className="tiny muted">{count(d)}</span>
               </button>
             );
