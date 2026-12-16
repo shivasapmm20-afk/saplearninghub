@@ -67,14 +67,27 @@ pub struct LockScreen {
 #[tauri::command]
 pub fn lock_screen(state: State<AppState>) -> LockScreen {
     let v = state.settings_vault();
-    let lock = v.as_ref().and_then(|v| settings::get(v, "lock").ok()).unwrap_or_default();
-    let app = v.as_ref().and_then(|v| settings::get(v, "appearance").ok()).unwrap_or_default();
+    let lock = v
+        .as_ref()
+        .and_then(|v| settings::get(v, "lock").ok())
+        .unwrap_or_default();
+    let app = v
+        .as_ref()
+        .and_then(|v| settings::get(v, "appearance").ok())
+        .unwrap_or_default();
     LockScreen {
-        display_name: v.as_ref().map(settings::display_name).unwrap_or_else(|| settings::DEFAULT_NAME.into()),
+        display_name: v
+            .as_ref()
+            .map(settings::display_name)
+            .unwrap_or_else(|| settings::DEFAULT_NAME.into()),
         clock_24h: app["clock_24h"].as_bool().unwrap_or(true),
         auto_lock_minutes: lock["auto_lock_minutes"].as_u64().unwrap_or(15),
         wallpaper_interval_s: lock["wallpaper_interval_s"].as_u64().unwrap_or(8),
-        wallpaper_count: v.as_ref().and_then(|v| settings::wallpapers(v).ok()).map(|w| w.len()).unwrap_or(0),
+        wallpaper_count: v
+            .as_ref()
+            .and_then(|v| settings::wallpapers(v).ok())
+            .map(|w| w.len())
+            .unwrap_or(0),
     }
 }
 
@@ -88,7 +101,10 @@ fn data_url(bytes: &[u8], path: &str) -> String {
         "svg" => "image/svg+xml",
         _ => "image/png",
     };
-    format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
+    format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
 }
 
 /// Wallpaper `index` (0-4) as a data URL, or null for the built-in gradient.
@@ -129,9 +145,15 @@ pub struct FirstRun {
 }
 
 #[tauri::command]
-pub fn setup_first_run(app: AppHandle, state: State<AppState>, args: FirstRun) -> Result<AppStatus> {
+pub fn setup_first_run(
+    app: AppHandle,
+    state: State<AppState>,
+    args: FirstRun,
+) -> Result<AppStatus> {
     if state.device.lock().unwrap().setup_complete && state.secrets.state(now_unix()).pin_set {
-        return Err(HubError::Invalid("Setup is already done; use Settings to change things".into()));
+        return Err(HubError::Invalid(
+            "Setup is already done; use Settings to change things".into(),
+        ));
     }
     let token = args.token.trim().to_string();
     let repo = args.repo.trim().to_string();
@@ -144,14 +166,28 @@ pub fn setup_first_run(app: AppHandle, state: State<AppState>, args: FirstRun) -
     let remote = (!repo.is_empty()).then(|| format!("https://github.com/{repo}.git"));
     let secret = (!token.is_empty()).then(|| Secret::new(token.clone()));
     hub_core::setup::prepare_data_folder(&args.data_dir, remote.as_deref(), secret.as_ref())?;
-    state.secrets.set_pin_and_token(&args.pin, (!token.is_empty()).then_some(token.as_str()))?;
+    state
+        .secrets
+        .set_pin_and_token(&args.pin, (!token.is_empty()).then_some(token.as_str()))?;
     let vault = hub_core::vault::Vault::new(&args.data_dir);
     let mut m = Map::new();
-    m.insert("display_name".into(), Value::String(if args.display_name.trim().is_empty() { settings::DEFAULT_NAME.into() } else { args.display_name.trim().into() }));
+    m.insert(
+        "display_name".into(),
+        Value::String(if args.display_name.trim().is_empty() {
+            settings::DEFAULT_NAME.into()
+        } else {
+            args.display_name.trim().into()
+        }),
+    );
     settings::update(&vault, "profile", &m)?;
     {
         let mut d = state.device.lock().unwrap();
-        *d = DeviceConfig { data_dir: Some(args.data_dir.clone()), repo: (!repo.is_empty()).then_some(repo), remote_url: None, setup_complete: true };
+        *d = DeviceConfig {
+            data_dir: Some(args.data_dir.clone()),
+            repo: (!repo.is_empty()).then_some(repo),
+            remote_url: None,
+            setup_complete: true,
+        };
         d.save(&state.app_dir)?;
     }
     state.start_session(&app, secret)?;
@@ -171,10 +207,23 @@ pub fn change_pin(state: State<AppState>, old_pin: String, new_pin: String) -> R
 
 /// Forgot PIN: re-entering a working GitHub token proves ownership (spec 6.1).
 #[tauri::command]
-pub fn reset_pin(app: AppHandle, state: State<AppState>, token: String, new_pin: String) -> Result<AppStatus> {
-    let repo = state.device.lock().unwrap().repo.clone().ok_or_else(|| HubError::Invalid("No GitHub repo is set up on this device".into()))?;
+pub fn reset_pin(
+    app: AppHandle,
+    state: State<AppState>,
+    token: String,
+    new_pin: String,
+) -> Result<AppStatus> {
+    let repo = state
+        .device
+        .lock()
+        .unwrap()
+        .repo
+        .clone()
+        .ok_or_else(|| HubError::Invalid("No GitHub repo is set up on this device".into()))?;
     github::check_repo(token.trim(), &repo)?;
-    state.secrets.set_pin_and_token(&new_pin, Some(token.trim()))?;
+    state
+        .secrets
+        .set_pin_and_token(&new_pin, Some(token.trim()))?;
     state.start_session(&app, Some(Secret::new(token.trim())))?;
     state.unlocked.store(true, Ordering::SeqCst);
     Ok(app_status(state))
@@ -182,7 +231,9 @@ pub fn reset_pin(app: AppHandle, state: State<AppState>, token: String, new_pin:
 
 #[tauri::command]
 pub fn replace_token(state: State<AppState>, pin: String, token: String) -> Result<()> {
-    state.secrets.replace_token(&pin, token.trim(), now_unix())?;
+    state
+        .secrets
+        .replace_token(&pin, token.trim(), now_unix())?;
     if let Ok(s) = state.session() {
         s.engine.set_token(Some(Secret::new(token.trim())));
         s.runner.poke();
@@ -199,22 +250,42 @@ pub fn read_file(state: State<AppState>, path: String) -> Result<Document> {
 
 /// Autosave of a Markdown record's body; frontmatter stays byte-identical except `updated`.
 #[tauri::command]
-pub fn save_body(state: State<AppState>, path: String, body: String, hash: Option<String>) -> Result<SaveResult> {
-    let r = state.session()?.vault.save_body(&path, &body, hash.as_deref())?;
+pub fn save_body(
+    state: State<AppState>,
+    path: String,
+    body: String,
+    hash: Option<String>,
+) -> Result<SaveResult> {
+    let r = state
+        .session()?
+        .vault
+        .save_body(&path, &body, hash.as_deref())?;
     touched(&state, &[r.path.clone()]);
     Ok(r)
 }
 
 #[tauri::command]
-pub fn write_file(state: State<AppState>, path: String, raw: String, hash: Option<String>) -> Result<SaveResult> {
-    let r = state.session()?.vault.write_text(&path, &raw, hash.as_deref())?;
+pub fn write_file(
+    state: State<AppState>,
+    path: String,
+    raw: String,
+    hash: Option<String>,
+) -> Result<SaveResult> {
+    let r = state
+        .session()?
+        .vault
+        .write_text(&path, &raw, hash.as_deref())?;
     touched(&state, &[r.path.clone()]);
     Ok(r)
 }
 
 /// Form fields -> frontmatter, preserving every other field and comment.
 #[tauri::command]
-pub fn set_fields(state: State<AppState>, path: String, fields: Map<String, Value>) -> Result<SaveResult> {
+pub fn set_fields(
+    state: State<AppState>,
+    path: String,
+    fields: Map<String, Value>,
+) -> Result<SaveResult> {
     let r = state.session()?.vault.set_fields(&path, &fields)?;
     touched(&state, &[r.path.clone()]);
     Ok(r)
@@ -229,7 +300,12 @@ pub fn list_dir(state: State<AppState>, path: String) -> Result<Vec<Entry>> {
 #[tauri::command]
 pub fn delete_path(state: State<AppState>, path: String) -> Result<String> {
     let s = state.session()?;
-    let files: Vec<String> = s.vault.content_files(false, true).into_iter().filter(|f| f == &path || f.starts_with(&format!("{path}/"))).collect();
+    let files: Vec<String> = s
+        .vault
+        .content_files(false, true)
+        .into_iter()
+        .filter(|f| f == &path || f.starts_with(&format!("{path}/")))
+        .collect();
     let t = s.vault.trash(&path)?;
     touched(&state, &files);
     Ok(t)
@@ -244,7 +320,12 @@ pub fn list_trash(state: State<AppState>) -> Result<Vec<TrashItem>> {
 pub fn restore_trash(state: State<AppState>, trash_path: String) -> Result<String> {
     let s = state.session()?;
     let p = s.vault.restore(&trash_path)?;
-    let files: Vec<String> = s.vault.content_files(false, true).into_iter().filter(|f| f == &p || f.starts_with(&format!("{p}/"))).collect();
+    let files: Vec<String> = s
+        .vault
+        .content_files(false, true)
+        .into_iter()
+        .filter(|f| f == &p || f.starts_with(&format!("{p}/")))
+        .collect();
     touched(&state, &files);
     Ok(p)
 }
@@ -253,13 +334,17 @@ pub fn restore_trash(state: State<AppState>, trash_path: String) -> Result<Strin
 #[tauri::command]
 pub fn open_external(app: AppHandle, state: State<AppState>, path: String) -> Result<()> {
     let abs = state.session()?.vault.abs(&path)?;
-    app.opener().open_path(abs.to_string_lossy(), None::<&str>).map_err(|e| HubError::Invalid(format!("Could not open the file: {e}")))
+    app.opener()
+        .open_path(abs.to_string_lossy(), None::<&str>)
+        .map_err(|e| HubError::Invalid(format!("Could not open the file: {e}")))
 }
 
 #[tauri::command]
 pub fn reveal_in_explorer(app: AppHandle, state: State<AppState>, path: String) -> Result<()> {
     let abs = state.session()?.vault.abs(&path)?;
-    app.opener().reveal_item_in_dir(abs).map_err(|e| HubError::Invalid(format!("Could not open the folder: {e}")))
+    app.opener()
+        .reveal_item_in_dir(abs)
+        .map_err(|e| HubError::Invalid(format!("Could not open the folder: {e}")))
 }
 
 #[tauri::command]
@@ -267,7 +352,9 @@ pub fn open_url(app: AppHandle, url: String) -> Result<()> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err(HubError::Invalid("Only web links can be opened".into()));
     }
-    app.opener().open_url(url, None::<&str>).map_err(|e| HubError::Invalid(format!("Could not open the link: {e}")))
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| HubError::Invalid(format!("Could not open the link: {e}")))
 }
 
 // ---------------------------------------------------------------- study
@@ -278,7 +365,10 @@ pub fn study_list_topics(state: State<AppState>) -> Result<Vec<TopicSummary>> {
 }
 
 #[tauri::command]
-pub fn study_list_chapters(state: State<AppState>, topic_dir: String) -> Result<Vec<ChapterSummary>> {
+pub fn study_list_chapters(
+    state: State<AppState>,
+    topic_dir: String,
+) -> Result<Vec<ChapterSummary>> {
     study::list_chapters(&state.session()?.vault, &topic_dir)
 }
 
@@ -289,21 +379,68 @@ pub fn study_create_topic(state: State<AppState>, name: String) -> Result<TopicS
 
 /// Topic + chapter title -> `<Chapter>.docx`, then opened straight in Word (unless `open` is false).
 #[tauri::command]
-pub fn study_create_chapter(app: AppHandle, state: State<AppState>, topic: String, title: String, open: Option<bool>) -> Result<Created> {
+pub fn study_create_chapter(
+    app: AppHandle,
+    state: State<AppState>,
+    topic: String,
+    title: String,
+    open: Option<bool>,
+) -> Result<Created> {
     let s = state.session()?;
     let c = study::create_chapter(&s.vault, &topic, &title)?;
     touched(&state, &[c.path.clone()]);
     if open.unwrap_or(true) {
         let abs = s.vault.abs(&c.path)?;
-        app.opener().open_path(abs.to_string_lossy(), None::<&str>).map_err(|e| HubError::Invalid(format!("Chapter created, but Word could not be opened: {e}")))?;
+        app.opener()
+            .open_path(abs.to_string_lossy(), None::<&str>)
+            .map_err(|e| {
+                HubError::Invalid(format!(
+                    "Chapter created, but Word could not be opened: {e}"
+                ))
+            })?;
+    }
+    Ok(c)
+}
+
+/// New chapter from an existing Word file on this PC: copied in as `<Chapter>.docx`.
+#[tauri::command]
+pub fn study_import_chapter(
+    app: AppHandle,
+    state: State<AppState>,
+    topic: String,
+    title: String,
+    source_path: PathBuf,
+    open: Option<bool>,
+) -> Result<Created> {
+    let s = state.session()?;
+    let c = study::import_chapter(&s.vault, &topic, &title, &source_path)?;
+    touched(&state, &[c.path.clone()]);
+    if open.unwrap_or(true) {
+        let abs = s.vault.abs(&c.path)?;
+        app.opener()
+            .open_path(abs.to_string_lossy(), None::<&str>)
+            .map_err(|e| {
+                HubError::Invalid(format!(
+                    "Chapter imported, but Word could not be opened: {e}"
+                ))
+            })?;
     }
     Ok(c)
 }
 
 #[tauri::command]
-pub fn study_rename_chapter(state: State<AppState>, chapter_dir: String, new_title: String) -> Result<ChapterSummary> {
+pub fn study_rename_chapter(
+    state: State<AppState>,
+    chapter_dir: String,
+    new_title: String,
+) -> Result<ChapterSummary> {
     let s = state.session()?;
-    let old: Vec<String> = s.vault.content_files(false, true).into_iter().filter(|f| f.starts_with(&format!("{chapter_dir}/"))).collect();
+    let old: Vec<String> = s
+        .vault
+        .content_files(false, true)
+        .into_iter()
+        .filter(|f| f.starts_with(&format!("{chapter_dir}/")))
+        .collect();
     let r = study::rename_chapter(&s.vault, &chapter_dir, &new_title)?;
     let mut all = old;
     all.push(r.path.clone());
@@ -312,7 +449,11 @@ pub fn study_rename_chapter(state: State<AppState>, chapter_dir: String, new_tit
 }
 
 #[tauri::command]
-pub fn study_rename_topic(state: State<AppState>, topic_dir: String, new_name: String) -> Result<TopicSummary> {
+pub fn study_rename_topic(
+    state: State<AppState>,
+    topic_dir: String,
+    new_name: String,
+) -> Result<TopicSummary> {
     let s = state.session()?;
     let r = study::rename_topic(&s.vault, &topic_dir, &new_name)?;
     // Many paths moved: rebuild the index in the background.
@@ -329,22 +470,50 @@ pub fn study_rename_topic(state: State<AppState>, topic_dir: String, new_name: S
 /// task {title, section} · question {question, topic} · goal {title} ·
 /// exam {code, name, passing_score} · book {title, category} · book_category {category}
 #[tauri::command]
-pub fn create_record(state: State<AppState>, kind: String, args: Map<String, Value>) -> Result<Created> {
+pub fn create_record(
+    state: State<AppState>,
+    kind: String,
+    args: Map<String, Value>,
+) -> Result<Created> {
     let s = state.session()?;
     let v = &s.vault;
-    let a = |k: &str| args.get(k).and_then(|x| x.as_str().map(String::from).or_else(|| x.as_u64().map(|n| n.to_string()))).unwrap_or_default();
+    let a = |k: &str| {
+        args.get(k)
+            .and_then(|x| {
+                x.as_str()
+                    .map(String::from)
+                    .or_else(|| x.as_u64().map(|n| n.to_string()))
+            })
+            .unwrap_or_default()
+    };
     let c = match kind.as_str() {
         "sap_note" => records::create_sap_note(v, &a("note_no"), &a("title"))?,
-        "link" => records::create_link(v, &a("url"), &a("title"), args.get("allow_duplicate").and_then(|x| x.as_bool()).unwrap_or(false))?,
+        "link" => records::create_link(
+            v,
+            &a("url"),
+            &a("title"),
+            args.get("allow_duplicate")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
+        )?,
         "journal_today" => records::journal_today(v)?,
         "task" => records::create_task(v, &a("title"), &a("section"))?,
         "question" => records::create_question(v, &a("question"), &a("topic"))?,
         "goal" => records::create_goal(v, &a("title"))?,
-        "exam" => records::create_exam(v, &a("code"), &a("name"), a("passing_score").parse().unwrap_or(76))?,
+        "exam" => records::create_exam(
+            v,
+            &a("code"),
+            &a("name"),
+            a("passing_score").parse().unwrap_or(76),
+        )?,
         "book" => records::create_book(v, &a("title"), &a("category"))?,
         "book_category" => {
             let dir = records::create_book_category(v, &a("category"))?;
-            Created { path: dir.clone(), dir, body_offset: 0 }
+            Created {
+                path: dir.clone(),
+                dir,
+                body_offset: 0,
+            }
         }
         other => return Err(HubError::Invalid(format!("Unknown record kind {other}"))),
     };
@@ -353,8 +522,14 @@ pub fn create_record(state: State<AppState>, kind: String, args: Map<String, Val
 }
 
 #[tauri::command]
-pub fn find_sap_note(state: State<AppState>, note_no: String) -> Result<Option<records::Duplicate>> {
-    Ok(records::find_sap_note(&state.session()?.vault, note_no.trim().trim_start_matches('0')))
+pub fn find_sap_note(
+    state: State<AppState>,
+    note_no: String,
+) -> Result<Option<records::Duplicate>> {
+    Ok(records::find_sap_note(
+        &state.session()?.vault,
+        note_no.trim().trim_start_matches('0'),
+    ))
 }
 
 #[tauri::command]
@@ -370,13 +545,19 @@ pub fn settings_get(state: State<AppState>, section: String) -> Result<Value> {
 }
 
 #[tauri::command]
-pub fn settings_update(state: State<AppState>, section: String, patch: Map<String, Value>) -> Result<Value> {
+pub fn settings_update(
+    state: State<AppState>,
+    section: String,
+    patch: Map<String, Value>,
+) -> Result<Value> {
     let s = state.session()?;
     let fm = settings::update(&s.vault, &section, &patch)?;
     match section.as_str() {
         "sync" => s.runner.set_config(SyncConfig::from_settings(&fm)),
         "profile" => s.engine.set_author(&settings::display_name(&s.vault)),
-        "appearance" => s.engine.set_clock_24h(fm["clock_24h"].as_bool().unwrap_or(true)),
+        "appearance" => s
+            .engine
+            .set_clock_24h(fm["clock_24h"].as_bool().unwrap_or(true)),
         _ => {}
     }
     s.runner.notify_change();
@@ -419,8 +600,17 @@ pub struct SyncPanel {
 /// Works while locked too (the top-bar chip and Settings > Sync).
 #[tauri::command]
 pub fn sync_status(state: State<AppState>) -> Result<SyncPanel> {
-    let s = state.session.read().unwrap().clone().ok_or_else(|| HubError::Invalid("Finish setup first".into()))?;
-    Ok(SyncPanel { status: s.engine.status(), history: s.engine.history(), running: s.engine.is_running() })
+    let s = state
+        .session
+        .read()
+        .unwrap()
+        .clone()
+        .ok_or_else(|| HubError::Invalid("Finish setup first".into()))?;
+    Ok(SyncPanel {
+        status: s.engine.status(),
+        history: s.engine.history(),
+        running: s.engine.is_running(),
+    })
 }
 
 /// "Sync now" (and Ctrl+S). Returns at once; progress arrives as `hub://sync` events.
@@ -441,7 +631,11 @@ pub fn conflicts_list(state: State<AppState>) -> Result<Vec<Conflict>> {
 }
 
 #[tauri::command]
-pub fn conflict_resolve(state: State<AppState>, copy: String, resolution: Resolution) -> Result<String> {
+pub fn conflict_resolve(
+    state: State<AppState>,
+    copy: String,
+    resolution: Resolution,
+) -> Result<String> {
     let s = state.session()?;
     let p = conflicts::resolve(&s.vault, &copy, resolution)?;
     touched(&state, &[p.clone(), copy]);
@@ -452,10 +646,21 @@ pub fn conflict_resolve(state: State<AppState>, copy: String, resolution: Resolu
 // ---------------------------------------------------------------- search
 
 #[tauri::command]
-pub fn search(state: State<AppState>, query: String, filters: Option<Filters>, offset: Option<usize>, limit: Option<usize>) -> Result<SearchResult> {
+pub fn search(
+    state: State<AppState>,
+    query: String,
+    filters: Option<Filters>,
+    offset: Option<usize>,
+    limit: Option<usize>,
+) -> Result<SearchResult> {
     let s = state.session()?;
     let idx = s.index.read().unwrap();
-    Ok(idx.query(&query, &filters.unwrap_or_default(), offset.unwrap_or(0), limit.unwrap_or(50).min(500)))
+    Ok(idx.query(
+        &query,
+        &filters.unwrap_or_default(),
+        offset.unwrap_or(0),
+        limit.unwrap_or(50).min(500),
+    ))
 }
 
 /// Settings > Search > Rebuild (runs on all cores).

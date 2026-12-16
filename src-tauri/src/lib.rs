@@ -42,6 +42,7 @@ pub fn run() {
             commands::study_list_chapters,
             commands::study_create_topic,
             commands::study_create_chapter,
+            commands::study_import_chapter,
             commands::study_rename_chapter,
             commands::study_rename_topic,
             commands::create_record,
