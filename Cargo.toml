@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/hub-core", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+
+# Argon2 is painfully slow unoptimised; keep tests and dev builds quick.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
