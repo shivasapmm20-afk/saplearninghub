@@ -187,6 +187,7 @@ pub fn setup_first_run(
             repo: (!repo.is_empty()).then_some(repo),
             remote_url: None,
             setup_complete: true,
+            large_dir: d.large_dir.clone(),
         };
         d.save(&state.app_dir)?;
     }
