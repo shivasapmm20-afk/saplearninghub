@@ -260,6 +260,7 @@ async function handle(cmd: string, a?: Args): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 15));
   switch (cmd) {
     case "app_status": return status();
+    case "storage_get": case "storage_set": return { path: "G:\\My Drive", detected: !a?.path, google_drive: "G:\\My Drive" };
     case "lock_screen": return { display_name: String(state.settings.profile.display_name), clock_24h: true, auto_lock_minutes: 15, wallpaper_interval_s: 8, wallpaper_count: 0 };
     case "lock_screen_wallpaper": return null;
     case "unlock":

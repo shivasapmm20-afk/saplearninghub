@@ -24,9 +24,10 @@ export function kindMeta(kind: string): [string, string, IconName] {
 const TYPE_OF_KIND: Record<string, string> = { note: "sap-note" };
 
 export function viewForPath(path: string, kind: string, title: string): View {
-  if (path.toLowerCase().endsWith(".docx") && path.startsWith("03-study/")) {
+  const low = path.toLowerCase();
+  if ((low.endsWith(".docx") || low.endsWith(".docx.cloud.md")) && path.startsWith("03-study/")) {
     const parts = path.split("/");
-    return { kind: "chapter", path, title: baseName(path), topic: parts[1] ?? "", dir: parentDir(path) };
+    return { kind: "chapter", path, title: baseName(path.replace(/\.cloud\.md$/i, "")), topic: parts[1] ?? "", dir: parentDir(path) };
   }
   if (path.startsWith("03-study/") && path.endsWith("_topic.md")) {
     const dir = parentDir(path);

@@ -105,6 +105,7 @@ pub fn import_chapter(
     topic: &str,
     title: &str,
     source: &std::path::Path,
+    large_folder: Option<&std::path::Path>,
 ) -> Result<Created> {
     let ext = source
         .extension()
@@ -117,6 +118,26 @@ pub fn import_chapter(
                 .into(),
         ));
     }
+    let len = std::fs::metadata(source)?.len();
+    if crate::large::too_big(len) {
+        let folder = large_folder.ok_or_else(|| crate::large::no_folder_error(len))?;
+        let mut head = [0u8; 2];
+        use std::io::Read;
+        std::fs::File::open(source)?.read_exact(&mut head)?;
+        if &head != b"PK" {
+            return Err(HubError::Invalid(
+                "That file doesn't look like a Word .docx document".into(),
+            ));
+        }
+        let (dir, path) = new_chapter_dir(v, topic, title)?;
+        v.create_dir(&dir)?;
+        let o = crate::large::offload(v, folder, &path, source, false)?;
+        return Ok(Created {
+            path: o.card,
+            dir,
+            body_offset: 0,
+        });
+    }
     let bytes = std::fs::read(source)?;
     if !bytes.starts_with(b"PK") {
         return Err(HubError::Invalid(
@@ -127,6 +148,18 @@ pub fn import_chapter(
 }
 
 fn write_chapter(v: &Vault, topic: &str, title: &str, bytes: &[u8]) -> Result<Created> {
+    let (dir, path) = new_chapter_dir(v, topic, title)?;
+    v.create_dir(&dir)?;
+    v.write_bytes(&path, bytes, None)?;
+    Ok(Created {
+        path,
+        dir,
+        body_offset: 0,
+    })
+}
+
+/// Checks names and duplicates; creates the topic if needed. Returns (chapter dir, Word file path).
+fn new_chapter_dir(v: &Vault, topic: &str, title: &str) -> Result<(String, String)> {
     let topic = clean_name("topic", topic)?;
     let title = clean_name("chapter", title)?;
     let topic_dir = match find_dir_ci(v, STUDY, &topic) {
@@ -140,13 +173,7 @@ fn write_chapter(v: &Vault, topic: &str, title: &str, bytes: &[u8]) -> Result<Cr
     }
     let dir = format!("{topic_dir}/{title}");
     let path = format!("{dir}/{title}.{CHAPTER_EXT}");
-    v.create_dir(&dir)?;
-    v.write_bytes(&path, bytes, None)?;
-    Ok(Created {
-        path,
-        dir,
-        body_offset: 0,
-    })
+    Ok((dir, path))
 }
 
 pub fn list_topics(v: &Vault) -> Result<Vec<TopicSummary>> {
@@ -171,15 +198,18 @@ pub fn chapter_file(v: &Vault, chapter_dir: &str) -> Option<crate::vault::Entry>
         .ok()?
         .into_iter()
         .filter(|e| {
+            let n = e.name.to_lowercase();
             !e.is_dir
-                && e.name.to_lowercase().ends_with(".docx")
+                && (n.ends_with(".docx") || n.ends_with(".docx.cloud.md"))
                 && !crate::vault::is_conflict_copy(&e.path)
         })
         .collect();
     let want = format!("{name}.{CHAPTER_EXT}").to_lowercase();
+    let want_card = crate::large::card_path(&want);
     files
         .iter()
         .find(|e| e.name.to_lowercase() == want)
+        .or_else(|| files.iter().find(|e| e.name.to_lowercase() == want_card))
         .cloned()
         .or_else(|| files.into_iter().next())
 }
@@ -224,7 +254,11 @@ pub fn rename_chapter(v: &Vault, chapter_dir: &str, new_title: &str) -> Result<C
         v.rename(chapter_dir, &new_dir)?;
     }
     let moved = format!("{new_dir}/{}", file.name);
-    let new_path = format!("{new_dir}/{new_title}.{CHAPTER_EXT}");
+    let mut new_path = format!("{new_dir}/{new_title}.{CHAPTER_EXT}");
+    if crate::large::is_card(&file.name) {
+        // The Word file itself stays put in Google Drive; only the card is renamed.
+        new_path = crate::large::card_path(&new_path);
+    }
     if moved != new_path {
         v.rename(&moved, &new_path)?;
     }
@@ -272,7 +306,7 @@ mod tests {
         let src = d.path().join("outside.docx");
         let bytes = docx::blank_document("Imported").unwrap();
         std::fs::write(&src, &bytes).unwrap();
-        let c = import_chapter(&v, "Procurement", "Pricing Procedure", &src).unwrap();
+        let c = import_chapter(&v, "Procurement", "Pricing Procedure", &src, None).unwrap();
         assert_eq!(
             c.path,
             "03-study/Procurement/Pricing Procedure/Pricing Procedure.docx"
@@ -280,14 +314,39 @@ mod tests {
         assert_eq!(std::fs::read(v.abs(&c.path).unwrap()).unwrap(), bytes);
         assert!(src.exists(), "source is copied, never moved");
         assert_eq!(
-            import_chapter(&v, "Procurement", "Pricing Procedure", &src)
+            import_chapter(&v, "Procurement", "Pricing Procedure", &src, None)
                 .unwrap_err()
                 .kind(),
             "already_exists"
         );
         let txt = d.path().join("notes.txt");
         std::fs::write(&txt, "hi").unwrap();
-        assert!(import_chapter(&v, "Procurement", "X", &txt).is_err());
+        assert!(import_chapter(&v, "Procurement", "X", &txt, None).is_err());
+    }
+
+    #[test]
+    fn big_word_file_goes_to_google_drive_and_still_lists() {
+        let (d, v) = setup();
+        let drive = tempfile::tempdir().unwrap();
+        let src = d.path().join("big.docx");
+        {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&src).unwrap();
+            f.write_all(b"PK").unwrap();
+            f.set_len(crate::vault::MAX_BYTES + 10).unwrap();
+        }
+        let len = std::fs::metadata(&src).unwrap().len();
+        let e = import_chapter(&v, "MM", "Huge", &src, None).unwrap_err();
+        assert_eq!(e.kind(), "too_large");
+        let c = import_chapter(&v, "MM", "Huge", &src, Some(drive.path())).unwrap();
+        assert_eq!(c.path, "03-study/MM/Huge/Huge.docx.cloud.md");
+        let ch = list_chapters(&v, "03-study/MM").unwrap();
+        assert_eq!(ch.len(), 1);
+        assert_eq!(ch[0].path, c.path);
+        let real = crate::large::resolve_card(&v, Some(drive.path()), &c.path).unwrap();
+        assert_eq!(std::fs::metadata(real).unwrap().len(), len);
+        let r = rename_chapter(&v, "03-study/MM/Huge", "Huge Book").unwrap();
+        assert_eq!(r.path, "03-study/MM/Huge Book/Huge Book.docx.cloud.md");
     }
 
     #[test]

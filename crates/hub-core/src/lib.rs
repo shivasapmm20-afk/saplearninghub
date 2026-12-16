@@ -5,6 +5,7 @@ pub mod docx;
 pub mod error;
 pub mod frontmatter;
 pub mod github;
+pub mod large;
 pub mod paths;
 pub mod records;
 pub mod secrets;

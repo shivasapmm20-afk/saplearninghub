@@ -23,6 +23,8 @@ pub enum SyncEvent {
     Status(SyncStatus),
     /// Files changed on disk by a pull: open tabs and the search index should reload them.
     Pulled { paths: Vec<String> },
+    /// Big files were moved to Google Drive (`moved`, card paths) or held back (`too_large`).
+    LargeFiles { moved: Vec<String>, too_large: Vec<String> },
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -31,12 +33,17 @@ pub struct SyncReport {
     pub pulled: Vec<String>,
     pub pushed: usize,
     pub conflicts: Vec<String>,
+    /// Files over 50 MB moved to the large files folder (Google Drive) this cycle.
+    pub moved_to_drive: Vec<String>,
+    /// Files over 50 MB left out of the upload because no large files folder exists.
+    pub too_large: Vec<String>,
 }
 
 type Listener = Box<dyn Fn(&SyncEvent) + Send + Sync>;
 
 pub struct SyncEngine {
     root: PathBuf,
+    app_dir: PathBuf,
     store: StatusStore,
     state: Mutex<Persisted>,
     running: AtomicBool,
@@ -52,6 +59,7 @@ impl SyncEngine {
         let state = store.load();
         Arc::new(SyncEngine {
             root: root.to_path_buf(),
+            app_dir: app_dir.to_path_buf(),
             store,
             state: Mutex::new(state),
             running: AtomicBool::new(false),
@@ -195,9 +203,27 @@ impl SyncEngine {
             if !rep.pulled.is_empty() {
                 self.emit(SyncEvent::Pulled { paths: rep.pulled.clone() });
             }
+            if !rep.moved_to_drive.is_empty() || !rep.too_large.is_empty() {
+                self.emit(SyncEvent::LargeFiles { moved: rep.moved_to_drive.clone(), too_large: rep.too_large.clone() });
+            }
         }
         self.running.store(false, Ordering::SeqCst);
         result
+    }
+
+    /// Big files put straight into the folder go to Google Drive, never to GitHub.
+    fn sweep_large(&self, repo: &GitRepo, rep: &mut SyncReport) {
+        let Ok(changes) = repo.changes() else { return };
+        let changed: Vec<String> = changes
+            .into_iter()
+            .filter(|(_, d)| !matches!(d, git2::Delta::Deleted))
+            .map(|(p, _)| p)
+            .collect();
+        let folder = crate::settings::DeviceConfig::load(&self.app_dir).large_folder();
+        let v = crate::vault::Vault::new(&self.root);
+        let (moved, skipped) = crate::large::sweep(&v, folder.as_deref(), &changed);
+        rep.moved_to_drive = moved.into_iter().map(|o| o.card).collect();
+        rep.too_large = skipped;
     }
 
     fn cycle(&self) -> Result<SyncReport> {
@@ -205,6 +231,7 @@ impl SyncEngine {
         let author = self.author.read().unwrap().clone();
         let token = self.token.read().unwrap().clone();
         let mut rep = SyncReport::default();
+        self.sweep_large(&repo, &mut rep);
         rep.committed = repo.commit_all(&author)?.is_some();
         if !repo.has_remote() {
             return Err(HubError::Sync("no GitHub repo connected (not configured)".into()));
