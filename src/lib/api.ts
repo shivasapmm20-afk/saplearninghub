@@ -1,15 +1,24 @@
 // Typed client for every backend command. Screens import from here only,
 // never call `invoke` directly, so the backend contract lives in one place.
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen as tauriListen, type UnlistenFn } from "@tauri-apps/api/event";
 import type * as T from "./types";
 
 type Invoke = <R>(cmd: string, args?: Record<string, unknown>) => Promise<R>;
 let invoke: Invoke = tauriInvoke;
 
-/** Tests swap the transport. */
-export function setTransport(fn: Invoke) {
+type Listen = <P>(event: string, cb: (e: { payload: P }) => void) => Promise<UnlistenFn>;
+let listen: Listen = tauriListen;
+
+/** Tests and the browser preview swap the transport (and, optionally, the event source). */
+export function setTransport(fn: Invoke, events?: Listen) {
   invoke = fn;
+  if (events) listen = events;
+}
+
+/** True inside the Tauri desktop shell; false in a plain browser (preview, e2e tests). */
+export function inTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
 export function isHubError(e: unknown): e is T.HubError {
@@ -55,6 +64,9 @@ export const api = {
   /** Creates `<Chapter>.docx` and opens it in Word unless open === false. */
   studyCreateChapter: (topic: string, title: string, open = true) =>
     invoke<T.Created>("study_create_chapter", { topic, title, open }),
+  /** Copies an existing .docx from this PC in as `<Chapter>.docx` (the original stays where it is). */
+  studyImportChapter: (topic: string, title: string, sourcePath: string, open = true) =>
+    invoke<T.Created>("study_import_chapter", { topic, title, sourcePath, open }),
   studyRenameChapter: (chapterDir: string, newTitle: string) =>
     invoke<T.ChapterSummary>("study_rename_chapter", { chapterDir, newTitle }),
   studyRenameTopic: (topicDir: string, newName: string) => invoke<T.TopicSummary>("study_rename_topic", { topicDir, newName }),
