@@ -1,0 +1,7 @@
+.obsidian/workspace*
+*.tmp
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
+~WR*.tmp

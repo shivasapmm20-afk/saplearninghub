@@ -1,0 +1,7 @@
+*.md text eol=lf
+*.excalidraw text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.docx binary
