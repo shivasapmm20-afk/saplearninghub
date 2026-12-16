@@ -7,7 +7,7 @@ import { hours } from "../../lib/progress";
 import { useHub } from "../../store/hub";
 import { Icon } from "../../app/icons";
 import { useStats } from "../../app/stats";
-import { Btn, Card, Chip, Empty, errText, InlineInput, Loading, PageHead, Stars } from "../../app/ui";
+import { binRecord, Btn, Card, Chip, Empty, errText, InlineInput, Loading, PageHead, Stars } from "../../app/ui";
 import { SectionEditor } from "../records/SectionEditor";
 import { SaveBadge } from "../records/RecordPage";
 import { useRecord } from "../records/useRecord";
@@ -79,6 +79,7 @@ export function Journal() {
     <>
       <PageHead crumbs={["Journal", curDate.slice(0, 4), `${curDate}.md`]} title={parseYmd(curDate).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}>
         <Chip tone="ok" icon="fire">{stats.journal.streak}-day streak</Chip>
+        {current && <Btn icon="trash" onClick={() => { const p = current; setSel(null); void binRecord(p, `journal ${curDate}`); }}>Delete entry</Btn>}
         <Btn primary icon="pen" onClick={openToday}>Today</Btn>
       </PageHead>
       <div className="g" style={{ gridTemplateColumns: "minmax(0,1fr) 340px", alignItems: "start" }}>
@@ -99,7 +100,7 @@ export function Journal() {
           <Card title="This week"><div style={{ fontSize: 28, fontWeight: 700 }}>{hours(stats.journal.weekTotal)}</div><div className="small muted">{stats.journal.streak} day streak · {journal.filter((j) => num(j.fm, "minutes") > 0).length} days logged</div></Card>
           <Card title="Recent entries">
             {sorted.slice(0, 8).map((j) => (
-              <div key={j.path} className={`listrow ${j.path === current ? "sel" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSel(j.path)}>
+              <div key={j.path} className={`listrow ${j.path === current ? "sel" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSel(j.path)} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, [{ label: "Open", icon: "arrow", run: () => setSel(j.path) }, { divider: true }, { label: "Move to bin", icon: "trash", danger: true, run: () => { if (j.path === current) setSel(null); void binRecord(j.path, `journal ${day(j.fm, "date")}`); } }], day(j.fm, "date")); }}>
                 <Icon name="pen" />
                 <span className="small grow">{parseYmd(day(j.fm, "date") || today).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
                 <span className="tiny muted">{hours(num(j.fm, "minutes"))}</span>

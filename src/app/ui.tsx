@@ -1,8 +1,8 @@
 // Small shared UI pieces in the prototype's visual language.
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
-import { useHub, type OpenMode, type View } from "../store/hub";
-import { isHubError } from "../lib/api";
+import { collectionsFor, useHub, type MenuItem, type OpenMode, type View } from "../store/hub";
+import { api, isHubError } from "../lib/api";
 
 // ------------------------------------------------------------------ tab context
 
@@ -41,9 +41,23 @@ export function useOpener() {
     },
     menu: (view: View, title: string) => (e: React.MouseEvent) => {
       e.preventDefault();
-      useHub.getState().showMenu(e.clientX, e.clientY, openItems(view, tab.nav), title);
+      const items: MenuItem[] = openItems(view, tab.nav);
+      if (view.kind === "record") items.push({ divider: true }, { label: "Edit", icon: "edit", run: () => tab.nav(view) }, { label: "Move to bin", icon: "trash", danger: true, run: () => void binRecord(view.path, title) });
+      useHub.getState().showMenu(e.clientX, e.clientY, items, title);
     },
   };
+}
+
+/** Move a record file to the bin, with Undo on the toast. */
+export async function binRecord(path: string, title: string) {
+  const { reload, toast } = useHub.getState();
+  try {
+    const trash = await api.deletePath(path);
+    await reload(...collectionsFor([path]));
+    toast(`Moved “${title}” to the bin`, "ok", { label: "Undo", run: () => void api.restoreTrash(trash).then(() => reload(...collectionsFor([path]))) });
+  } catch (e) {
+    toast(errText(e), "bad");
+  }
 }
 
 export function openItems(view: View, nav: (v: View) => void) {

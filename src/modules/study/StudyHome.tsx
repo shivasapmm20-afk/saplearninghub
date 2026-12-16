@@ -1,5 +1,6 @@
 // Study home (spec 9.1, knowledge-base style): search hero, topic cards, recent chapters.
 import { isCard } from "../../lib/large";
+import { useStudyActions } from "./actions";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { relative } from "../../lib/dates";
@@ -70,6 +71,7 @@ export function StudyTree() {
     setOpen(o);
     localStorage.setItem("hub.studyTree", JSON.stringify(o));
   };
+  const acts = useStudyActions();
   const f = filter.trim().toLowerCase();
   const rows = topics.map((t, i) => {
     const kids = chapters.filter((c) => c.dir.startsWith(`${t.dir}/`)).filter((c) => !f || c.title.toLowerCase().includes(f) || t.name.toLowerCase().includes(f));
@@ -88,14 +90,14 @@ export function StudyTree() {
       </div>
       <table className="t tt" role="treegrid">
         <thead>
-          <tr><th>Name</th><th style={{ width: 120 }}>Chapters</th><th style={{ width: 160 }}>Last saved</th><th style={{ width: 90 }}>Size</th><th style={{ width: 150 }} /></tr>
+          <tr><th>Name</th><th style={{ width: 120 }}>Chapters</th><th style={{ width: 160 }}>Last saved</th><th style={{ width: 90 }}>Size</th><th style={{ width: 230 }} /></tr>
         </thead>
         <tbody>
           {rows.map(({ t, i, kids, last }) => {
             const tv: View = { kind: "topic", dir: t.dir, name: t.name };
             const on = isOpen(t.dir);
             return [
-              <tr key={t.dir} className="tt-topic" aria-expanded={on} onClick={() => save({ ...open, [t.dir]: !open[t.dir] })} onContextMenu={opener.menu(tv, t.name)} onAuxClick={opener.aux(tv)}>
+              <tr key={t.dir} className="tt-topic" aria-expanded={on} onClick={() => save({ ...open, [t.dir]: !open[t.dir] })} onContextMenu={(e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, [...openItems(tv, tab.nav), { label: "New chapter here", icon: "plus", run: () => tab.nav({ kind: "new-chapter", topic: t.name }) }, { label: "Show in folder", icon: "folder", run: () => void api.revealInExplorer(t.dir) }, { divider: true }, ...acts.topicMenuItems(t, t.chapter_count)], t.name); }} onAuxClick={opener.aux(tv)}>
                 <td>
                   <div className="row" style={{ gap: 10 }}>
                     <span className={`tt-caret ${on ? "on" : ""}`}><Icon name="chev" /></span>
@@ -109,13 +111,15 @@ export function StudyTree() {
                 <td style={{ textAlign: "right" }}>
                   <Btn small ghost icon="arrow" onClick={(e) => { e.stopPropagation(); opener.click(tv)(e); }}>Open</Btn>
                   <Btn small ghost icon="plus" title="New chapter here" onClick={(e) => { e.stopPropagation(); tab.nav({ kind: "new-chapter", topic: t.name }); }} />
+                  <Btn small ghost icon="edit" title="Rename topic" className="tt-act" onClick={(e) => { e.stopPropagation(); acts.renameTopic(t); }} />
+                  <Btn small ghost icon="trash" title="Move topic to bin" className="tt-act" onClick={(e) => { e.stopPropagation(); acts.deleteTopic(t, t.chapter_count); }} />
                 </td>
               </tr>,
               on && kids.map((c, j) => {
                 const v = chapterView(c);
                 return (
                   <tr key={c.path} className="tt-chapter" style={rise(j)} onClick={opener.click(v)} onAuxClick={opener.aux(v)} onDoubleClick={() => void openInWord(c.path)}
-                    onContextMenu={(e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, [{ label: "Open in Word", icon: "ext", run: () => void openInWord(c.path) }, ...openItems(v, tab.nav), { label: "Show in folder", icon: "folder", run: () => void api.revealInExplorer(c.path) }], c.title); }}>
+                    onContextMenu={(e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, [{ label: "Open in Word", icon: "ext", run: () => void openInWord(c.path) }, ...openItems(v, tab.nav), { label: "Show in folder", icon: "folder", run: () => void api.revealInExplorer(c.path) }, { divider: true }, ...acts.chapterMenuItems(c)], c.title); }}>
                     <td>
                       <div className="row" style={{ gap: 10, paddingLeft: 46 }}>
                         <WordIcon size={22} />
@@ -126,6 +130,8 @@ export function StudyTree() {
                     <td className="small muted">{relative(c.modified)}</td>
                     <td className="small muted">{isCard(c.path) ? "50+ MB" : fmtSize(c.size)}</td>
                     <td style={{ textAlign: "right" }}>
+                      <Btn small ghost icon="edit" title="Rename chapter" className="tt-act" onClick={(e) => { e.stopPropagation(); acts.renameChapter(c); }} />
+                      <Btn small ghost icon="trash" title="Move chapter to bin" className="tt-act" onClick={(e) => { e.stopPropagation(); acts.deleteChapter(c); }} />
                       <Btn small onClick={(e) => { e.stopPropagation(); void openInWord(c.path); }}>Open in Word</Btn>
                     </td>
                   </tr>
@@ -138,6 +144,7 @@ export function StudyTree() {
           })}
         </tbody>
       </table>
+      {acts.dialog}
       <div className="tiny muted" style={{ padding: "10px 16px" }}>Click a topic to expand or collapse · double-click a chapter to open it in Word · right-click for more</div>
     </div>
   );
