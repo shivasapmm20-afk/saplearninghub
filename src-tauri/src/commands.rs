@@ -187,6 +187,7 @@ pub fn setup_first_run(
             repo: (!repo.is_empty()).then_some(repo),
             remote_url: None,
             setup_complete: true,
+            large_dir: d.large_dir.clone(),
         };
         d.save(&state.app_dir)?;
     }
@@ -331,9 +332,41 @@ pub fn restore_trash(state: State<AppState>, trash_path: String) -> Result<Strin
 }
 
 /// Open a file in its default program (Word for chapters, the viewer for PDFs).
+/// Hub path -> file on disk. A `.cloud.md` card resolves to the big file in Google Drive.
+fn real_path(state: &AppState, path: &str) -> Result<PathBuf> {
+    let s = state.session()?;
+    if hub_core::large::is_card(path) {
+        let folder = state.device.lock().unwrap().large_folder();
+        return hub_core::large::resolve_card(&s.vault, folder.as_deref(), path);
+    }
+    s.vault.abs(path)
+}
+
+// ---------------------------------------------------------------- large files
+
+#[tauri::command]
+pub fn storage_get(state: State<AppState>) -> Result<hub_core::large::LargeFolder> {
+    let d = state.device.lock().unwrap().clone();
+    Ok(hub_core::large::resolve_folder(d.large_dir.as_deref()))
+}
+
+/// Choose the large files folder; `None` goes back to finding Google Drive automatically.
+#[tauri::command]
+pub fn storage_set(state: State<AppState>, path: Option<PathBuf>) -> Result<hub_core::large::LargeFolder> {
+    if let Some(p) = &path {
+        if !p.is_dir() {
+            return Err(HubError::NotFound(format!("{} isn't a folder", p.display())));
+        }
+    }
+    let mut d = state.device.lock().unwrap();
+    d.large_dir = path;
+    d.save(&state.app_dir)?;
+    Ok(hub_core::large::resolve_folder(d.large_dir.as_deref()))
+}
+
 #[tauri::command]
 pub fn open_external(app: AppHandle, state: State<AppState>, path: String) -> Result<()> {
-    let abs = state.session()?.vault.abs(&path)?;
+    let abs = real_path(&state, &path)?;
     app.opener()
         .open_path(abs.to_string_lossy(), None::<&str>)
         .map_err(|e| HubError::Invalid(format!("Could not open the file: {e}")))
@@ -341,7 +374,7 @@ pub fn open_external(app: AppHandle, state: State<AppState>, path: String) -> Re
 
 #[tauri::command]
 pub fn reveal_in_explorer(app: AppHandle, state: State<AppState>, path: String) -> Result<()> {
-    let abs = state.session()?.vault.abs(&path)?;
+    let abs = real_path(&state, &path)?;
     app.opener()
         .reveal_item_in_dir(abs)
         .map_err(|e| HubError::Invalid(format!("Could not open the folder: {e}")))
@@ -413,10 +446,11 @@ pub fn study_import_chapter(
     open: Option<bool>,
 ) -> Result<Created> {
     let s = state.session()?;
-    let c = study::import_chapter(&s.vault, &topic, &title, &source_path)?;
+    let folder = state.device.lock().unwrap().large_folder();
+    let c = study::import_chapter(&s.vault, &topic, &title, &source_path, folder.as_deref())?;
     touched(&state, &[c.path.clone()]);
     if open.unwrap_or(true) {
-        let abs = s.vault.abs(&c.path)?;
+        let abs = real_path(&state, &c.path)?;
         app.opener()
             .open_path(abs.to_string_lossy(), None::<&str>)
             .map_err(|e| {

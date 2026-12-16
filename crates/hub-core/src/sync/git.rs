@@ -187,8 +187,17 @@ impl GitRepo {
             return Ok(None);
         }
         let mut index = self.repo.index()?;
-        index.add_all(["*"].iter(), IndexAddOption::DEFAULT, None)?;
-        index.update_all(["*"].iter(), None)?;
+        // Never stage a file GitHub would refuse (over 50 MB); the engine moves
+        // those to the large files folder first, this is the last safety net.
+        let root = self.root().to_path_buf();
+        let mut skip_big = |p: &Path, _: &[u8]| -> i32 {
+            match std::fs::metadata(root.join(p)) {
+                Ok(m) if m.is_file() && crate::large::too_big(m.len()) => 1,
+                _ => 0,
+            }
+        };
+        index.add_all(["*"].iter(), IndexAddOption::DEFAULT, Some(&mut skip_big))?;
+        index.update_all(["*"].iter(), Some(&mut skip_big))?;
         index.write()?;
         let tree_id = index.write_tree()?;
         let parent = self.head_commit();

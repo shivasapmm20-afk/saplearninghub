@@ -169,6 +169,9 @@ pub struct DeviceConfig {
     /// Remote URL override (tests, GitHub Enterprise). Defaults to https://github.com/<repo>.git
     pub remote_url: Option<String>,
     pub setup_complete: bool,
+    /// Folder for files over 50 MB (normally Google Drive). None = find Google Drive automatically.
+    #[serde(default)]
+    pub large_dir: Option<PathBuf>,
 }
 
 impl DeviceConfig {
@@ -180,6 +183,10 @@ impl DeviceConfig {
     }
     pub fn save(&self, app_dir: &Path) -> Result<()> {
         write_atomic(&app_dir.join("device.json"), serde_json::to_string_pretty(self)?.as_bytes())
+    }
+    /// The large files folder in use: the chosen one, else Google Drive if installed.
+    pub fn large_folder(&self) -> Option<PathBuf> {
+        crate::large::resolve_folder(self.large_dir.as_deref()).path.map(PathBuf::from)
     }
     pub fn remote(&self) -> Option<String> {
         self.remote_url.clone().or_else(|| self.repo.as_ref().map(|r| format!("https://github.com/{r}.git")))
@@ -253,7 +260,7 @@ mod tests {
     #[test]
     fn device_config_round_trip() {
         let d = tempfile::tempdir().unwrap();
-        let c = DeviceConfig { data_dir: Some("x".into()), repo: Some("me/sap-learning-hub".into()), remote_url: None, setup_complete: true };
+        let c = DeviceConfig { data_dir: Some("x".into()), repo: Some("me/sap-learning-hub".into()), remote_url: None, setup_complete: true , large_dir: None};
         c.save(d.path()).unwrap();
         assert_eq!(DeviceConfig::load(d.path()), c);
         assert_eq!(c.remote().unwrap(), "https://github.com/me/sap-learning-hub.git");

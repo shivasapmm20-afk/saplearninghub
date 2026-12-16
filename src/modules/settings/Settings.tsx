@@ -4,19 +4,21 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, inTauri } from "../../lib/api";
 import { hhmm, relative } from "../../lib/dates";
 import { str } from "../../lib/fm";
-import type { Conflict, TrashItem } from "../../lib/types";
+import type { Conflict, LargeFolder, TrashItem } from "../../lib/types";
+import { GOOGLE_DRIVE_URL } from "../../lib/large";
 import { moduleView, useHub } from "../../store/hub";
 import { ACCENTS } from "../../app/modules";
 import { Icon, type IconName } from "../../app/icons";
 import { DEFAULT_WALLS } from "../../app/LockScreen";
 import { Btn, Card, Chip, errText, Field, InlineInput, Modal, PageHead, Seg, Spinner, Toggle, useTab } from "../../app/ui";
 
-type Section = "appearance" | "profile" | "lock" | "sync" | "github" | "interview" | "about";
+type Section = "appearance" | "profile" | "lock" | "sync" | "storage" | "github" | "interview" | "about";
 const ITEMS: [Section, string, IconName][] = [
   ["appearance", "Appearance", "palette"],
   ["profile", "Profile", "user"],
   ["lock", "Lock screen", "lock"],
   ["sync", "Sync", "sync"],
+  ["storage", "Big files", "folder"],
   ["github", "GitHub", "github"],
   ["interview", "Interview prep", "quiz"],
   ["about", "About & updates", "info"],
@@ -403,6 +405,49 @@ function GitHub() {
   );
 }
 
+function Storage() {
+  const toast = useHub((s) => s.toast);
+  const [f, setF] = useState<LargeFolder | null>(null);
+  const load = () => api.storageGet().then(setF).catch((e) => toast(errText(e), "bad"));
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = async () => {
+    if (!inTauri()) return toast("Folders are picked in the desktop app", "info");
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const r = await open({ directory: true, multiple: false });
+    if (typeof r !== "string") return;
+    try { setF(await api.storageSet(r)); toast("Big files will go to this folder", "ok"); } catch (e) { toast(errText(e), "bad"); }
+  };
+  const auto = async () => { try { setF(await api.storageSet(null)); } catch (e) { toast(errText(e), "bad"); } };
+  const ok = !!f?.path;
+  return (
+    <>
+      <Card title="Files over 50 MB">
+        <div className="small muted" style={{ margin: "-6px 0 14px" }}>GitHub can't hold files bigger than 50 MB. The Hub keeps them in your Google Drive instead, in a folder called <b>SAP Learning Hub</b>, and leaves a small card in their place. They still show in Study and Books, open with one click and are found by search.</div>
+        {!f ? <Spinner /> : ok ? (
+          <div className="row infobox" style={{ cursor: "default" }}>
+            <span className="ti big" style={{ background: "color-mix(in srgb,var(--ok) 15%,transparent)", color: "var(--ok)" }}><Icon name="check" /></span>
+            <div className="grow">
+              <b>{f.detected ? "Google Drive found" : "Using your chosen folder"}</b>
+              <div className="small muted" style={{ wordBreak: "break-all" }}>{f.path}{f.path!.endsWith("\\") || f.path!.endsWith("/") ? "" : "\\"}SAP Learning Hub</div>
+            </div>
+            <Chip tone="acc">Automatic</Chip>
+          </div>
+        ) : (
+          <div className="callout col" style={{ gap: 8, alignItems: "stretch" }}>
+            <div className="row" style={{ gap: 8 }}><Icon name="warn" /><b>Google Drive for desktop isn't installed on this PC</b></div>
+            <div className="small">Install it once and sign in. The Hub finds it by itself, so there's nothing else to set up.</div>
+            <div className="row"><Btn primary icon="ext" onClick={() => void api.openUrl(GOOGLE_DRIVE_URL)}>Get Google Drive for desktop</Btn><Btn onClick={() => void load()}>Check again</Btn></div>
+          </div>
+        )}
+        <div className="row" style={{ marginTop: 14, gap: 8 }}>
+          <Btn icon="folder" onClick={() => void choose()}>Use a different folder…</Btn>
+          {f && !f.detected && f.google_drive && <Btn onClick={() => void auto()}>Back to Google Drive</Btn>}
+        </div>
+      </Card>
+    </>
+  );
+}
+
 function About() {
   const toast = useHub((s) => s.toast);
   const [ver, setVer] = useState("");
@@ -498,6 +543,7 @@ export function Settings({ section }: { section?: string }) {
           {cur === "sync" && <Sync />}
           {cur === "github" && <GitHub />}
           {cur === "interview" && <Card title="Interview prep"><div className="small muted" style={{ marginBottom: 12 }}>The quiz schedule lives with your questions (07-interview/_schedule.md). Reminders pop up while the app is open.</div><Btn primary icon="quiz" onClick={() => tab.nav(moduleView("interview"))}>Edit quiz schedule</Btn></Card>}
+          {cur === "storage" && <Storage />}
           {cur === "about" && <About />}
         </div>
       </div>

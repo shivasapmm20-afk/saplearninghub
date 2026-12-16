@@ -155,7 +155,15 @@ export interface SyncPanel {
 
 export type SyncEvent =
   | ({ kind: "status" } & SyncStatus)
-  | { kind: "pulled"; paths: string[] };
+  | { kind: "pulled"; paths: string[] }
+  | { kind: "large_files"; moved: string[]; too_large: string[] };
+
+/** Where files over 50 MB are kept (normally Google Drive). */
+export interface LargeFolder {
+  path: string | null;
+  detected: boolean;
+  google_drive: string | null;
+}
 
 export interface FsBatch {
   changed: string[];

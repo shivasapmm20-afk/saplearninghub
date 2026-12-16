@@ -1,4 +1,5 @@
 // Study home (spec 9.1, knowledge-base style): search hero, topic cards, recent chapters.
+import { isCard } from "../../lib/large";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { relative } from "../../lib/dates";
@@ -121,9 +122,9 @@ export function StudyTree() {
                         <span style={{ fontWeight: 500 }}>{c.title}</span>
                       </div>
                     </td>
-                    <td className="tiny muted">.docx</td>
+                    <td className="tiny muted">{isCard(c.path) ? <span title="Over 50 MB, kept in your Google Drive">.docx · in Google Drive</span> : ".docx"}</td>
                     <td className="small muted">{relative(c.modified)}</td>
-                    <td className="small muted">{fmtSize(c.size)}</td>
+                    <td className="small muted">{isCard(c.path) ? "50+ MB" : fmtSize(c.size)}</td>
                     <td style={{ textAlign: "right" }}>
                       <Btn small onClick={(e) => { e.stopPropagation(); void openInWord(c.path); }}>Open in Word</Btn>
                     </td>

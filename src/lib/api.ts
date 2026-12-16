@@ -57,6 +57,10 @@ export const api = {
   revealInExplorer: (path: string) => invoke<void>("reveal_in_explorer", { path }),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
 
+  // large files (over 50 MB) kept in Google Drive
+  storageGet: () => invoke<T.LargeFolder>("storage_get"),
+  storageSet: (path: string | null) => invoke<T.LargeFolder>("storage_set", { path }),
+
   // study (Word chapters)
   studyListTopics: () => invoke<T.TopicSummary[]>("study_list_topics"),
   studyListChapters: (topicDir: string) => invoke<T.ChapterSummary[]>("study_list_chapters", { topicDir }),

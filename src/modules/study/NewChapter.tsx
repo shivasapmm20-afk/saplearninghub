@@ -1,6 +1,7 @@
 // New chapter (spec 9.1, agreed change): Topic + title only -> <Chapter>.docx, opened in Word.
 import { useEffect, useState } from "react";
-import { api, inTauri } from "../../lib/api";
+import { api, inTauri, isHubError } from "../../lib/api";
+import { GOOGLE_DRIVE_URL, isCard } from "../../lib/large";
 import { useHub } from "../../store/hub";
 import { Icon, WordIcon } from "../../app/icons";
 import { Btn, Card, Chip, errText, Field, PageHead, useTab } from "../../app/ui";
@@ -14,6 +15,7 @@ export function NewChapter({ topic }: { topic?: string }) {
   const [t, setT] = useState(topic ?? "");
   const [title, setTitle] = useState("");
   const [err, setErr] = useState("");
+  const [needDrive, setNeedDrive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"new" | "import">("new");
   const [source, setSource] = useState("");
@@ -42,14 +44,17 @@ export function NewChapter({ topic }: { topic?: string }) {
     if (!t.trim() || !title.trim()) return;
     setBusy(true);
     setErr("");
+    setNeedDrive(false);
     try {
       const c = mode === "import" ? await api.studyImportChapter(t.trim(), title.trim(), source, true) : await api.studyCreateChapter(t.trim(), title.trim(), true);
       await reload("study");
-      const name = c.path.split("/").pop()!.replace(/\.docx$/i, "");
-      toast(mode === "import" ? `Imported as ${name}.docx · opening Word` : `Created ${name}.docx · opening Word`, "ok");
+      const inDrive = isCard(c.path);
+      const name = c.path.split("/").pop()!.replace(/\.cloud\.md$/i, "").replace(/\.docx$/i, "");
+      toast(inDrive ? `${name}.docx is over 50 MB, so it's kept in your Google Drive (SAP Learning Hub folder). It opens from the Hub as usual · opening Word` : mode === "import" ? `Imported as ${name}.docx · opening Word` : `Created ${name}.docx · opening Word`, "ok");
       tab.nav({ kind: "chapter", path: c.path, title: name, topic: c.dir.split("/")[1] ?? t, dir: c.dir });
     } catch (e) {
       setErr(errText(e));
+      setNeedDrive(isHubError(e) && e.kind === "too_large");
     } finally {
       setBusy(false);
     }
@@ -90,7 +95,14 @@ export function NewChapter({ topic }: { topic?: string }) {
             <Field label="Chapter title">
               <input className="field" autoFocus value={title} onChange={(e) => { setTitle(e.target.value); setErr(""); }} placeholder="GR/IR Clearing" style={{ fontSize: 16 }} />
             </Field>
-            {err && <div className="small" style={{ color: "var(--bad)" }}>{err}</div>}
+            {err && !needDrive && <div className="small" style={{ color: "var(--bad)" }}>{err}</div>}
+            {needDrive && (
+              <div className="callout col" style={{ gap: 8, alignItems: "stretch" }}>
+                <div className="row" style={{ gap: 8 }}><Icon name="info" /><b>This file is too big for GitHub (over 50 MB)</b></div>
+                <div className="small">Big files are kept in your Google Drive instead, automatically. Install Google Drive for desktop once, sign in with your Google account, then press Import again. Nothing else to set up.</div>
+                <div className="row"><Btn primary icon="ext" onClick={() => void api.openUrl(GOOGLE_DRIVE_URL)}>Get Google Drive for desktop</Btn></div>
+              </div>
+            )}
             <div className="row">
               <Btn onClick={() => (tab.canBack ? tab.back() : tab.nav({ kind: "module", module: "study" }))}>Cancel</Btn>
               <button type="submit" className="btn primary" disabled={busy || !title.trim() || !t.trim() || (mode === "import" && !source)}>

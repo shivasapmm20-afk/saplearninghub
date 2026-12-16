@@ -2,7 +2,8 @@
 // app-wide effects (theme, events, shortcuts, auto-lock, quiz reminders).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { collectionsFor, moduleView, useHub, type Collection } from "../store/hub";
-import { onFsChange, onSearchReady, onSync } from "../lib/api";
+import { api, onFsChange, onSearchReady, onSync } from "../lib/api";
+import { GOOGLE_DRIVE_URL } from "../lib/large";
 import { DOW, ymd } from "../lib/dates";
 import { FirstRun } from "./FirstRun";
 import { LockScreen } from "./LockScreen";
@@ -57,6 +58,10 @@ function Unlocked() {
           void _k;
           useHub.getState().setSync(status);
           if (status.state !== "syncing") void useHub.getState().loadSync();
+        } else if (e.kind === "large_files") {
+          const n = (p: string) => p.split("/").pop()!.replace(/\.cloud\.md$/i, "");
+          if (e.moved.length) useHub.getState().toast(`${e.moved.map(n).join(", ")} ${e.moved.length === 1 ? "is" : "are"} over 50 MB, so ${e.moved.length === 1 ? "it was" : "they were"} moved to your Google Drive. ${e.moved.length === 1 ? "It still opens" : "They still open"} from the Hub.`, "info");
+          if (e.too_large.length) useHub.getState().toast(`${e.too_large.map(n).join(", ")} is over 50 MB and can't go to GitHub. Install Google Drive for desktop and it will be stored there automatically.`, "bad", { label: "Get Google Drive", run: () => void api.openUrl(GOOGLE_DRIVE_URL) });
         } else {
           collectionsFor(e.paths).forEach((c) => pending.current.add(c));
           if (e.paths.some((p) => p.startsWith("_settings/"))) void useHub.getState().loadSettings();
