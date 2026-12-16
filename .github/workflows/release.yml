@@ -14,6 +14,9 @@ name: release
 on:
   push:
     tags: ["v*.*.*"]
+  # Dry run: Actions > release > Run workflow. Builds and signs the installer and
+  # uploads it as a workflow artifact, without publishing a release.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,6 +34,7 @@ jobs:
           fetch-depth: 0
 
       - name: Tag must match the app version
+        if: github.event_name == 'push'
         shell: bash
         run: |
           v=$(node -p "require('./src-tauri/tauri.conf.json').version")
@@ -40,6 +44,7 @@ jobs:
           fi
 
       - name: Release notes from commits since the previous tag
+        if: github.event_name == 'push'
         id: notes
         shell: bash
         run: |
@@ -77,6 +82,7 @@ jobs:
       - run: npm ci
 
       - name: Build, sign and publish
+        if: github.event_name == 'push'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -95,3 +101,35 @@ jobs:
           updaterJsonPreferNsis: true
           assetNamePattern: SAP-Learning-Hub_[version]_[arch][setup][ext]
           args: --bundles nsis
+
+      - name: Build and sign only (dry run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          args: --bundles nsis
+
+      - name: Check the releases token can publish (dry run)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          perm=$(gh api "repos/${{ github.repository_owner }}/${RELEASE_REPO}" --jq '.permissions.push')
+          if [ "$perm" != "true" ]; then
+            echo "::error::RELEASES_TOKEN cannot write to ${{ github.repository_owner }}/${RELEASE_REPO}"
+            exit 1
+          fi
+          echo "RELEASES_TOKEN can publish to ${{ github.repository_owner }}/${RELEASE_REPO}"
+
+      - name: Upload installer (dry run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/nsis/*.sig
+          if-no-files-found: error

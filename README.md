@@ -67,7 +67,10 @@ One-time setup in this repo's **Settings > Secrets and variables > Actions**:
 
 | Secret | Value |
 |---|---|
-| `RELEASES_TOKEN` | Fine-grained token, repo `sap-learning-hub-releases`, Contents: Read and write |
+| `RELEASES_TOKEN` | Token that can write to `sap-learning-hub-releases` (fine-grained Contents: Read and write, or classic `public_repo`) |
 | `TAURI_SIGNING_PRIVATE_KEY` | Updater signing key. Its public half is in `src-tauri/tauri.conf.json`. Keep a backup: without it, installed apps can't accept updates. |
 
 The releases repo must be public and have at least one commit (create it with a README).
+
+Dry run (no release published): **Actions > release > Run workflow**. It builds and signs the
+installer, checks `RELEASES_TOKEN` can publish, and attaches the `.exe` to the run as an artifact.
