@@ -52,7 +52,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE3M0U3OTZBNTMwQjk1RjAKUldUd2xRdFRhbmsrcDlHODdCWWNjOGpIcTNidVhBZE5HUUEzWWNjTkhVbXFLS0FtUWYwMkl3Q2IK",
       "endpoints": [
-        "https://github.com/msdshiva833-dev/sap-learning-hub-releases/releases/latest/download/latest.json"
+        "https://github.com/shivasapmm20-afk/sap-learning-hub-releases/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"
