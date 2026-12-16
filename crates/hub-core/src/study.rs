@@ -56,27 +56,77 @@ fn clean_name(kind: &str, input: &str) -> Result<String> {
 
 fn child_dirs(v: &Vault, rel: &str) -> Vec<crate::vault::Entry> {
     v.list_dir(rel)
-        .map(|es| es.into_iter().filter(|e| e.is_dir && !e.name.starts_with('_')).collect())
+        .map(|es| {
+            es.into_iter()
+                .filter(|e| e.is_dir && !e.name.starts_with('_'))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
 fn find_dir_ci(v: &Vault, parent: &str, name: &str) -> Option<String> {
-    child_dirs(v, parent).into_iter().find(|e| e.name.eq_ignore_ascii_case(name)).map(|e| e.path)
+    child_dirs(v, parent)
+        .into_iter()
+        .find(|e| e.name.eq_ignore_ascii_case(name))
+        .map(|e| e.path)
 }
 
 pub fn create_topic(v: &Vault, name: &str) -> Result<TopicSummary> {
     let name = clean_name("topic", name)?;
     if find_dir_ci(v, STUDY, &name).is_some() {
-        return Err(HubError::AlreadyExists(format!("Topic \"{name}\" already exists")));
+        return Err(HubError::AlreadyExists(format!(
+            "Topic \"{name}\" already exists"
+        )));
     }
     let dir = format!("{STUDY}/{name}");
     v.create_dir(&dir)?;
-    Ok(TopicSummary { name, dir, chapter_count: 0, modified: None })
+    Ok(TopicSummary {
+        name,
+        dir,
+        chapter_count: 0,
+        modified: None,
+    })
 }
 
 /// The top-priority flow: Topic + Chapter title -> `<Chapter>.docx`, ready to open in Word.
 /// The topic folder is created on the fly if it doesn't exist yet.
 pub fn create_chapter(v: &Vault, topic: &str, title: &str) -> Result<Created> {
+    let bytes = match std::fs::read(v.abs(USER_TEMPLATE)?) {
+        Ok(b) => b,
+        Err(_) => docx::blank_document(&clean_name("chapter", title)?)?,
+    };
+    write_chapter(v, topic, title, &bytes)
+}
+
+/// Same as `create_chapter`, but the chapter starts as a copy of an existing Word
+/// file on this PC (the source file is never moved or changed).
+pub fn import_chapter(
+    v: &Vault,
+    topic: &str,
+    title: &str,
+    source: &std::path::Path,
+) -> Result<Created> {
+    let ext = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if ext != CHAPTER_EXT {
+        return Err(HubError::Invalid(
+            "Pick a Word document (.docx). Older .doc files: open in Word and Save As .docx first."
+                .into(),
+        ));
+    }
+    let bytes = std::fs::read(source)?;
+    if !bytes.starts_with(b"PK") {
+        return Err(HubError::Invalid(
+            "That file doesn't look like a Word .docx document".into(),
+        ));
+    }
+    write_chapter(v, topic, title, &bytes)
+}
+
+fn write_chapter(v: &Vault, topic: &str, title: &str, bytes: &[u8]) -> Result<Created> {
     let topic = clean_name("topic", topic)?;
     let title = clean_name("chapter", title)?;
     let topic_dir = match find_dir_ci(v, STUDY, &topic) {
@@ -84,23 +134,30 @@ pub fn create_chapter(v: &Vault, topic: &str, title: &str) -> Result<Created> {
         None => create_topic(v, &topic)?.dir,
     };
     if find_dir_ci(v, &topic_dir, &title).is_some() {
-        return Err(HubError::AlreadyExists(format!("Chapter \"{title}\" already exists in {topic}")));
+        return Err(HubError::AlreadyExists(format!(
+            "Chapter \"{title}\" already exists in {topic}"
+        )));
     }
     let dir = format!("{topic_dir}/{title}");
     let path = format!("{dir}/{title}.{CHAPTER_EXT}");
-    let bytes = match std::fs::read(v.abs(USER_TEMPLATE)?) {
-        Ok(b) => b,
-        Err(_) => docx::blank_document(&title)?,
-    };
     v.create_dir(&dir)?;
-    v.write_bytes(&path, &bytes, None)?;
-    Ok(Created { path, dir, body_offset: 0 })
+    v.write_bytes(&path, bytes, None)?;
+    Ok(Created {
+        path,
+        dir,
+        body_offset: 0,
+    })
 }
 
 pub fn list_topics(v: &Vault) -> Result<Vec<TopicSummary>> {
     let mut out: Vec<TopicSummary> = child_dirs(v, STUDY)
         .into_iter()
-        .map(|e| TopicSummary { chapter_count: child_dirs(v, &e.path).len(), name: e.name, dir: e.path, modified: e.modified })
+        .map(|e| TopicSummary {
+            chapter_count: child_dirs(v, &e.path).len(),
+            name: e.name,
+            dir: e.path,
+            modified: e.modified,
+        })
         .collect();
     out.sort_by_key(|t| t.name.to_lowercase());
     Ok(out)
@@ -113,10 +170,18 @@ pub fn chapter_file(v: &Vault, chapter_dir: &str) -> Option<crate::vault::Entry>
         .list_dir(chapter_dir)
         .ok()?
         .into_iter()
-        .filter(|e| !e.is_dir && e.name.to_lowercase().ends_with(".docx") && !crate::vault::is_conflict_copy(&e.path))
+        .filter(|e| {
+            !e.is_dir
+                && e.name.to_lowercase().ends_with(".docx")
+                && !crate::vault::is_conflict_copy(&e.path)
+        })
         .collect();
     let want = format!("{name}.{CHAPTER_EXT}").to_lowercase();
-    files.iter().find(|e| e.name.to_lowercase() == want).cloned().or_else(|| files.into_iter().next())
+    files
+        .iter()
+        .find(|e| e.name.to_lowercase() == want)
+        .cloned()
+        .or_else(|| files.into_iter().next())
 }
 
 pub fn list_chapters(v: &Vault, topic_dir: &str) -> Result<Vec<ChapterSummary>> {
@@ -125,7 +190,14 @@ pub fn list_chapters(v: &Vault, topic_dir: &str) -> Result<Vec<ChapterSummary>> 
         .into_iter()
         .filter_map(|d| {
             let f = chapter_file(v, &d.path)?;
-            Some(ChapterSummary { title: d.name, topic: topic.clone(), dir: d.path, path: f.path, size: f.size, modified: f.modified })
+            Some(ChapterSummary {
+                title: d.name,
+                topic: topic.clone(),
+                dir: d.path,
+                path: f.path,
+                size: f.size,
+                modified: f.modified,
+            })
         })
         .collect();
     out.sort_by_key(|c| c.title.to_lowercase());
@@ -135,12 +207,17 @@ pub fn list_chapters(v: &Vault, topic_dir: &str) -> Result<Vec<ChapterSummary>> 
 /// Rename a chapter: folder and Word file move together.
 pub fn rename_chapter(v: &Vault, chapter_dir: &str, new_title: &str) -> Result<ChapterSummary> {
     let new_title = clean_name("chapter", new_title)?;
-    let file = chapter_file(v, chapter_dir).ok_or_else(|| HubError::NotFound(format!("No Word file in {chapter_dir}")))?;
-    let (topic_dir, _) = chapter_dir.rsplit_once('/').ok_or_else(|| HubError::Invalid("Not a chapter folder".into()))?;
+    let file = chapter_file(v, chapter_dir)
+        .ok_or_else(|| HubError::NotFound(format!("No Word file in {chapter_dir}")))?;
+    let (topic_dir, _) = chapter_dir
+        .rsplit_once('/')
+        .ok_or_else(|| HubError::Invalid("Not a chapter folder".into()))?;
     let new_dir = format!("{topic_dir}/{new_title}");
     if let Some(existing) = find_dir_ci(v, topic_dir, &new_title) {
         if existing != chapter_dir {
-            return Err(HubError::AlreadyExists(format!("Chapter \"{new_title}\" already exists")));
+            return Err(HubError::AlreadyExists(format!(
+                "Chapter \"{new_title}\" already exists"
+            )));
         }
     }
     if new_dir != chapter_dir {
@@ -162,13 +239,20 @@ pub fn rename_topic(v: &Vault, topic_dir: &str, new_name: &str) -> Result<TopicS
     let new_dir = format!("{STUDY}/{new_name}");
     if let Some(existing) = find_dir_ci(v, STUDY, &new_name) {
         if existing != topic_dir {
-            return Err(HubError::AlreadyExists(format!("Topic \"{new_name}\" already exists")));
+            return Err(HubError::AlreadyExists(format!(
+                "Topic \"{new_name}\" already exists"
+            )));
         }
     }
     if new_dir != topic_dir {
         v.rename(topic_dir, &new_dir)?;
     }
-    Ok(TopicSummary { chapter_count: child_dirs(v, &new_dir).len(), name: new_name, dir: new_dir, modified: None })
+    Ok(TopicSummary {
+        chapter_count: child_dirs(v, &new_dir).len(),
+        name: new_name,
+        dir: new_dir,
+        modified: None,
+    })
 }
 
 #[cfg(test)]
@@ -183,21 +267,54 @@ mod tests {
     }
 
     #[test]
+    fn import_copies_an_existing_word_file() {
+        let (d, v) = setup();
+        let src = d.path().join("outside.docx");
+        let bytes = docx::blank_document("Imported").unwrap();
+        std::fs::write(&src, &bytes).unwrap();
+        let c = import_chapter(&v, "Procurement", "Pricing Procedure", &src).unwrap();
+        assert_eq!(
+            c.path,
+            "03-study/Procurement/Pricing Procedure/Pricing Procedure.docx"
+        );
+        assert_eq!(std::fs::read(v.abs(&c.path).unwrap()).unwrap(), bytes);
+        assert!(src.exists(), "source is copied, never moved");
+        assert_eq!(
+            import_chapter(&v, "Procurement", "Pricing Procedure", &src)
+                .unwrap_err()
+                .kind(),
+            "already_exists"
+        );
+        let txt = d.path().join("notes.txt");
+        std::fs::write(&txt, "hi").unwrap();
+        assert!(import_chapter(&v, "Procurement", "X", &txt).is_err());
+    }
+
+    #[test]
     fn chapter_is_a_word_file_named_after_the_title() {
         let (_d, v) = setup();
         let t0 = std::time::Instant::now();
         let c = create_chapter(&v, "Procurement", "Account Determination").unwrap();
         assert!(t0.elapsed().as_millis() < 1000);
-        assert_eq!(c.path, "03-study/Procurement/Account Determination/Account Determination.docx");
+        assert_eq!(
+            c.path,
+            "03-study/Procurement/Account Determination/Account Determination.docx"
+        );
         let bytes = std::fs::read(v.abs(&c.path).unwrap()).unwrap();
-        assert_eq!(docx::extract_text(&bytes).unwrap().trim(), "Account Determination");
+        assert_eq!(
+            docx::extract_text(&bytes).unwrap().trim(),
+            "Account Determination"
+        );
         // Topic was created on the fly; names are case-insensitively unique.
         assert!(create_chapter(&v, "procurement", "account determination").is_err());
         let c2 = create_chapter(&v, "procurement", "Release Strategy").unwrap();
         assert!(c2.path.starts_with("03-study/Procurement/"));
         assert!(create_chapter(&v, "Procurement", "  ").is_err());
         let illegal = create_chapter(&v, "Procurement", "GR/IR: clearing?").unwrap();
-        assert_eq!(illegal.path, "03-study/Procurement/GRIR clearing/GRIR clearing.docx");
+        assert_eq!(
+            illegal.path,
+            "03-study/Procurement/GRIR clearing/GRIR clearing.docx"
+        );
     }
 
     #[test]
@@ -207,7 +324,13 @@ mod tests {
         create_chapter(&v, "Procurement", "Account Determination").unwrap();
         create_chapter(&v, "Procurement", "Release Strategy").unwrap();
         let topics = list_topics(&v).unwrap();
-        assert_eq!(topics.iter().map(|t| (t.name.as_str(), t.chapter_count)).collect::<Vec<_>>(), vec![("Inventory Management", 0), ("Procurement", 2)]);
+        assert_eq!(
+            topics
+                .iter()
+                .map(|t| (t.name.as_str(), t.chapter_count))
+                .collect::<Vec<_>>(),
+            vec![("Inventory Management", 0), ("Procurement", 2)]
+        );
         let chapters = list_chapters(&v, "03-study/Procurement").unwrap();
         assert_eq!(chapters[0].title, "Account Determination");
         let r = rename_chapter(&v, &chapters[0].dir, "Automatic Account Determination").unwrap();
