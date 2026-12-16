@@ -4,7 +4,7 @@ Windows desktop app (Tauri 2 + React + TypeScript) for a personal SAP MM learnin
 
 ## Non-negotiables
 - No AI features of any kind (no LLM or embedding calls).
-- All user data is Markdown + YAML frontmatter in the **data repo** (`sap-learning-hub`), cloned to a local folder. This repo (`sap-learning-hub-app`) holds app code only. Never write user data here.
+- All user data is Markdown + YAML frontmatter in the **data repo** (`sap-learning-hub`), cloned to a local folder. This repo (`saplearninghub`) holds app code only. Never write user data here.
 - Local first: saves go to disk immediately; Git sync runs in the background (debounced commit + push, pull every 60 s).
 - Never lose work: atomic writes, conflict copies, no force-push, no history rewrite.
 - Preserve unknown frontmatter fields on every save.
