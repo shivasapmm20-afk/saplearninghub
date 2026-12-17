@@ -598,6 +598,31 @@ pub fn settings_update(
     Ok(fm)
 }
 
+/// The profile photo as a data URL (also used on the lock screen, so no session needed).
+#[tauri::command]
+pub fn profile_photo(state: State<AppState>) -> Option<String> {
+    let v = state.settings_vault()?;
+    let rel = settings::profile_photo(&v)?;
+    let bytes = std::fs::read(v.abs(&rel).ok()?).ok()?;
+    Some(data_url(&bytes, &rel))
+}
+
+#[tauri::command]
+pub fn profile_photo_set(state: State<AppState>, source_path: PathBuf) -> Result<Option<String>> {
+    let s = state.session()?;
+    settings::set_profile_photo(&s.vault, &source_path)?;
+    s.runner.notify_change();
+    Ok(profile_photo(state))
+}
+
+#[tauri::command]
+pub fn profile_photo_remove(state: State<AppState>) -> Result<()> {
+    let s = state.session()?;
+    settings::remove_profile_photo(&s.vault)?;
+    s.runner.notify_change();
+    Ok(())
+}
+
 #[tauri::command]
 pub fn wallpaper_add(state: State<AppState>, source_path: PathBuf) -> Result<Vec<String>> {
     let s = state.session()?;

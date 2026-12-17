@@ -406,7 +406,7 @@ impl Vault {
     // ---------- trash (spec P6: deletions are recoverable) ----------
 
     pub fn trash(&self, rel: &str) -> Result<String> {
-        if rel.is_empty() || rel.starts_with(TRASH_DIR) || rel.starts_with("_settings") && !rel.contains("wallpapers") {
+        if rel.is_empty() || rel.starts_with(TRASH_DIR) || rel.starts_with("_settings") && !rel.contains("wallpapers") && !rel.starts_with("_settings/profile/") {
             return Err(HubError::Invalid(format!("{rel} can't be deleted")));
         }
         let stamp = time::compact_stamp(time::now());

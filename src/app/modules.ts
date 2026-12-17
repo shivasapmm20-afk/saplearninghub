@@ -91,3 +91,18 @@ export const ACCENTS: [string, string][] = [
   ["Green", "#2e8540"],
   ["Pink", "#c2185b"],
 ];
+
+/** Which module a record type belongs to (for the sidebar highlight and Back). */
+export function recordModule(type: string): ModuleId {
+  switch (type) {
+    case "sap-note": return "sap-notes";
+    case "question": return "interview";
+    case "goal": case "exam": return "exams";
+    case "link": return "links";
+    case "book": return "books";
+    case "task": return "tasks";
+    case "journal": return "journal";
+    case "syllabus": return "syllabus";
+    default: return "search";
+  }
+}

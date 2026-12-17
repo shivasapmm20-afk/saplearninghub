@@ -45,6 +45,7 @@ fn validate(section: &str, key: &str, v: &Value) -> Result<()> {
             _ => bad("must be between 3 and 60 seconds"),
         },
         ("lock", "wallpapers") => bad("use the wallpaper commands"),
+        ("profile", "photo") => bad("use the profile photo commands"),
         ("sync", "push_delay_s") => match v.as_u64() {
             Some(1..=600) => Ok(()),
             _ => bad("must be between 1 and 600 seconds"),
@@ -88,6 +89,57 @@ pub fn display_name(v: &Vault) -> String {
         .and_then(|fm| str_field(&fm, "display_name").map(|s| s.trim().to_string()))
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| DEFAULT_NAME.to_string())
+}
+
+// ---------------- profile photo ----------------
+
+pub const MAX_PHOTO_BYTES: u64 = 8 * 1024 * 1024;
+
+/// The profile photo, as a path relative to the data folder, if one is set and present.
+pub fn profile_photo(v: &Vault) -> Option<String> {
+    let fm = get(v, "profile").ok()?;
+    let name = str_field(&fm, "photo")?.trim().to_string();
+    let p = format!("_settings/profile/{name}");
+    (!name.is_empty() && v.exists(&p)).then_some(p)
+}
+
+fn save_photo_name(v: &Vault, name: Option<&str>) -> Result<()> {
+    let mut m = Map::new();
+    m.insert("photo".into(), name.map(Value::from).unwrap_or(Value::Null));
+    v.set_fields("_settings/profile.md", &m)?;
+    Ok(())
+}
+
+/// Copy an image in as the profile photo (replacing any old one, which goes to the bin).
+pub fn set_profile_photo(v: &Vault, source: &Path) -> Result<String> {
+    let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif") {
+        return Err(HubError::Invalid("Pick a picture (png, jpg or webp)".into()));
+    }
+    if std::fs::metadata(source)?.len() > MAX_PHOTO_BYTES {
+        return Err(HubError::TooLarge("That picture is over 8 MB. Pick a smaller one.".into()));
+    }
+    let bytes = std::fs::read(source)?;
+    let old = profile_photo(v);
+    let dir = v.abs("_settings/profile")?;
+    std::fs::create_dir_all(&dir)?;
+    let target = crate::paths::unique_path(&dir, "photo", &ext, "-");
+    let rel = v.rel(&target);
+    v.write_bytes(&rel, &bytes, None)?;
+    save_photo_name(v, Some(&target.file_name().unwrap().to_string_lossy()))?;
+    if let Some(o) = old {
+        let _ = v.trash(&o);
+    }
+    Ok(rel)
+}
+
+pub fn remove_profile_photo(v: &Vault) -> Result<()> {
+    let old = profile_photo(v);
+    save_photo_name(v, None)?;
+    if let Some(o) = old {
+        v.trash(&o)?;
+    }
+    Ok(())
 }
 
 // ---------------- wallpapers ----------------
@@ -204,6 +256,30 @@ pub fn default_data_dir() -> PathBuf {
     }
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     home.join("SAP-Learning-Hub")
+}
+
+#[cfg(test)]
+mod photo_tests {
+    use super::*;
+
+    #[test]
+    fn profile_photo_set_replace_remove() {
+        let d = tempfile::tempdir().unwrap();
+        let v = Vault::new(d.path());
+        crate::seed::ensure_structure(&v).unwrap();
+        assert_eq!(profile_photo(&v), None);
+        let a = d.path().join("me.png");
+        std::fs::write(&a, b"png").unwrap();
+        let p1 = set_profile_photo(&v, &a).unwrap();
+        assert_eq!(profile_photo(&v), Some(p1.clone()));
+        let p2 = set_profile_photo(&v, &a).unwrap();
+        assert_eq!(profile_photo(&v), Some(p2.clone()));
+        assert!(!v.exists(&p1) || p1 == p2);
+        assert!(set_profile_photo(&v, &d.path().join("x.txt")).is_err());
+        remove_profile_photo(&v).unwrap();
+        assert_eq!(profile_photo(&v), None);
+        assert!(update(&v, "profile", &serde_json::from_str(r#"{"photo":"x.png"}"#).unwrap()).is_err());
+    }
 }
 
 #[cfg(test)]

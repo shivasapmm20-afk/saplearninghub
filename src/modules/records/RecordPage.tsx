@@ -10,7 +10,7 @@ import { Btn, Card, Chip, Empty, errText, InlineInput, Loading, PageHead, Stars,
 import { viewForPath, kindMeta } from "../../app/hits";
 import { SectionEditor } from "./SectionEditor";
 import { useRecord, type SaveState } from "./useRecord";
-import { recordModule } from "../../app/Shell";
+import { recordModule } from "../../app/modules";
 import { MODULE } from "../../app/modules";
 
 type FieldKind = "text" | "date" | "number" | "list" | "select" | "readonly" | "stars" | "url" | "datetime";
@@ -29,7 +29,7 @@ export const SCHEMAS: Record<string, FieldDef[]> = {
   question: [F("topic", "Topic"), F("difficulty", "Difficulty", "select", { options: ["easy", "medium", "hard"] }), F("asked_at", "Asked at", "text", { placeholder: "client interview, 2025" }), F("next_review", "Next review", "date"), F("tags", "Tags", "list")],
   goal: [F("status", "Status", "select", { options: ["active", "paused", "done"] }), F("target_date", "Target date", "date"), F("exams", "Linked exams", "list", { placeholder: "C_TS452" }), F("topics", "Linked topics", "list"), F("tags", "Tags", "list")],
   exam: [F("name", "Name"), F("exam_date", "Exam date", "date"), F("passing_score", "Cut score %", "number"), F("status", "Status", "select", { options: ["preparing", "booked", "passed", "retake"] })],
-  link: [F("url", "URL", "url"), F("kind", "Kind", "select", { options: ["help.sap.com", "community-blog", "video", "sap-for-me", "other"] }), F("topic", "Topic"), F("why", "Why I saved it"), F("tags", "Tags", "list")],
+  link: [F("url", "URL", "url"), F("kind", "Category", "select", { options: ["help.sap.com", "community-blog", "video", "sap-for-me", "press-book", "other"] }), F("topic", "Topic"), F("why", "Why I saved it"), F("tags", "Tags", "list")],
   book: [F("author", "Author"), F("edition", "Edition"), F("sap_release", "SAP release"), F("status", "Status", "select", { options: ["to-read", "reading", "done"] }), F("file", "File or cloud link", "text", { placeholder: "https://drive.google.com/… or attachments/book.pdf" }), F("size_mb", "Size (MB)", "number"), F("category", "Folder", "readonly"), F("tags", "Tags", "list")],
   task: [F("section", "Section", "select", { options: ["work", "study"] }), F("status", "Status", "select", { options: ["draft", "in-progress", "review", "done"] }), F("priority", "Priority", "select", { options: ["low", "med", "high"] }), F("due", "Due", "date"), F("start", "Start", "datetime"), F("end", "End", "datetime"), F("minutes_spent", "Minutes spent", "number"), F("project", "Project / client"), F("tags", "Tags", "list")],
   journal: [F("minutes", "Minutes", "number"), F("mood", "Mood", "stars"), F("studied", "Studied", "list"), F("tags", "Tags", "list")],

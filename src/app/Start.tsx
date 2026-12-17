@@ -2,10 +2,11 @@
 // drag to reorder, right-click to resize / recolour, Ctrl+click for split.
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useHub, moduleView, tilesFrom, viewMeta } from "../store/hub";
+import { Avatar } from "./ui";
 import { DEFAULT_TILES, MODULE, MODULES, TILE_COLOURS, type ModuleId, type TileConf, type TileSize } from "./modules";
 import { Icon } from "./icons";
 import { useStats, type Stats } from "./stats";
-import { initials } from "./LockScreen";
+
 import { hhmm } from "../lib/dates";
 import { str } from "../lib/fm";
 import { hours } from "../lib/progress";
@@ -306,7 +307,7 @@ export function Start({ onOpen }: { onOpen: () => void }) {
               <div style={{ fontSize: 20, fontWeight: 300 }}>{first}</div>
               <div style={{ fontSize: 13, opacity: 0.85 }}>{rest.join(" ")}</div>
             </div>
-            <div className="av">{initials(name)}</div>
+            <Avatar name={name} />
           </div>
         </div>
       </header>

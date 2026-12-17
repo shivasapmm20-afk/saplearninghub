@@ -5,7 +5,7 @@ import type { LockScreen as LockInfo } from "../lib/types";
 import { hhmm, longDate } from "../lib/dates";
 import { useHub } from "../store/hub";
 import { Icon } from "./icons";
-import { errText, useNow } from "./ui";
+import { Avatar, errText, useNow } from "./ui";
 
 /** Built-in wallpapers used until the user adds their own (max 5). */
 export const DEFAULT_WALLS = [
@@ -44,6 +44,7 @@ export function LockScreen() {
       const own = urls.filter((u): u is string => !!u).map((u) => `url("${u}") center/cover no-repeat`);
       setWalls(own.length ? own : DEFAULT_WALLS);
     }).catch(() => setWalls(DEFAULT_WALLS));
+    void useHub.getState().loadPhoto();
     api.appStatus().then((s) => s.lock.cooldown_s > 0 && setCool(s.lock.cooldown_s)).catch(() => undefined);
   }, []);
 
@@ -99,7 +100,7 @@ export function LockScreen() {
         <div className="clock">{hhmm(now, h24).replace(/\s?[AP]M$/i, "")}</div>
         <div className="date">{longDate(now)}</div>
         <div className="hello">Welcome, {name}</div>
-        <div className="avatar">{initials(name)}</div>
+        <Avatar name={name} className="avatar" />
         {forgot ? (
           <ResetPin onCancel={() => setForgot(false)} onDone={(s) => setStatus(s)} />
         ) : (

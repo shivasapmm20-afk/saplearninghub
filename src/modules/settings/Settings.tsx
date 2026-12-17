@@ -10,6 +10,7 @@ import { moduleView, useHub } from "../../store/hub";
 import { ACCENTS } from "../../app/modules";
 import { Icon, type IconName } from "../../app/icons";
 import { DEFAULT_WALLS } from "../../app/LockScreen";
+import { Avatar } from "../../app/ui";
 import { Btn, Card, Chip, errText, Field, InlineInput, Modal, PageHead, Seg, Spinner, Toggle, useTab } from "../../app/ui";
 
 type Section = "appearance" | "profile" | "lock" | "sync" | "storage" | "github" | "interview" | "about";
@@ -89,8 +90,38 @@ function Profile() {
   const exams = useHub((s) => s.data.exams);
   const update = useHub((s) => s.updateSettings);
   const set = (k: string, v: unknown) => void update("profile", { [k]: v });
+  const photo = useHub((s) => s.photo);
+  const loadPhoto = useHub((s) => s.loadPhoto);
+  const toast = useHub((s) => s.toast);
+  const pick = async () => {
+    let src: string | null = null;
+    if (inTauri()) {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const r = await open({ multiple: false, directory: false, filters: [{ name: "Picture", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif"] }] });
+      src = typeof r === "string" ? r : null;
+    } else src = "C:\\Users\\Shiva\\Pictures\\me.jpg";
+    if (!src) return;
+    try { await api.profilePhotoSet(src); await loadPhoto(); toast("Profile photo updated", "ok"); } catch (e) { toast(errText(e), "bad"); }
+  };
+  const remove = async () => {
+    try { await api.profilePhotoRemove(); await loadPhoto(); toast("Profile photo removed", "ok"); } catch (e) { toast(errText(e), "bad"); }
+  };
   return (
     <Card title="Profile">
+      <div className="row" style={{ gap: 18, marginBottom: 18 }}>
+        <button className="avbtn photopick" onClick={() => void pick()} aria-label={photo ? "Change profile photo" : "Add profile photo"}>
+          <Avatar name={str(p, "display_name", "Shiva Arul")} size={96} />
+          <span className="photoedit"><Icon name="edit" /></span>
+        </button>
+        <div className="col" style={{ gap: 8 }}>
+          <b>Profile photo</b>
+          <div className="small muted">Shown on the lock screen, the start screen, the dashboard and the top bar. Synced to every PC.</div>
+          <div className="row" style={{ gap: 8 }}>
+            <Btn primary icon="upload" onClick={() => void pick()}>{photo ? "Change photo" : "Add photo"}</Btn>
+            {photo && <Btn icon="trash" onClick={() => void remove()}>Remove</Btn>}
+          </div>
+        </div>
+      </div>
       <div className="g g2" style={{ maxWidth: 680, gap: 14 }}>
         <Field label="Display name (lock screen says “Welcome, …”)"><InlineInput label="Display name" value={str(p, "display_name", "Shiva Arul")} onCommit={(v) => v.trim() && set("display_name", v.trim())} /></Field>
         <Field label="Role"><InlineInput label="Role" value={str(p, "role")} onCommit={(v) => set("role", v)} /></Field>
