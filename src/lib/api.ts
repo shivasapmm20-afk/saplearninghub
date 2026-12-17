@@ -57,6 +57,11 @@ export const api = {
   revealInExplorer: (path: string) => invoke<void>("reveal_in_explorer", { path }),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
 
+  // profile photo (data URL; readable before unlock for the lock screen)
+  profilePhoto: () => invoke<string | null>("profile_photo"),
+  profilePhotoSet: (sourcePath: string) => invoke<string | null>("profile_photo_set", { sourcePath }),
+  profilePhotoRemove: () => invoke<void>("profile_photo_remove"),
+
   // large files (over 50 MB) kept in Google Drive
   storageGet: () => invoke<T.LargeFolder>("storage_get"),
   storageSet: (path: string | null) => invoke<T.LargeFolder>("storage_set", { path }),

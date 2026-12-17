@@ -5,9 +5,9 @@ import { greeting, hhmm, longDate, shortDate } from "../../lib/dates";
 import { hours, monthMinutes, pct, weightLabel, bestStreak } from "../../lib/progress";
 import { moduleView, recordView, useHub } from "../../store/hub";
 import { Icon, type IconName } from "../../app/icons";
-import { initials } from "../../app/LockScreen";
+
 import { useStats, taskDue } from "../../app/stats";
-import { Bar, Btn, Chip, PageHead, rise, useOpener, useTab } from "../../app/ui";
+import { Avatar, Bar, Btn, Chip, PageHead, rise, useOpener, useTab } from "../../app/ui";
 import { api } from "../../lib/api";
 
 const KPI: [IconName, string, string, string][] = [
@@ -123,7 +123,7 @@ export function Dashboard() {
           <div className="card rise" style={{ padding: 0, overflow: "hidden" }}>
             <div style={{ height: 86, background: "linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#e8a33d))" }} />
             <div style={{ padding: "0 18px 18px", marginTop: -34 }}>
-              <div className="av" style={{ width: 72, height: 72, fontSize: 24, border: "4px solid var(--surface)" }}>{initials(name)}</div>
+              <Avatar name={name} size={72} style={{ border: "4px solid var(--surface)" }} />
               <div style={{ fontSize: 19, fontWeight: 700, marginTop: 8 }}>{name}</div>
               <div className="muted">{str(profile, "role", "SAP MM Consultant")} · S/4HANA Sourcing & Procurement</div>
               <div className="col" style={{ gap: 8, marginTop: 14 }}>

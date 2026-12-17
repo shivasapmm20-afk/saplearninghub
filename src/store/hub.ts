@@ -253,6 +253,9 @@ interface HubState {
   setStatus(s: AppStatus): void;
   refreshStatus(): Promise<void>;
   loadSettings(): Promise<void>;
+  /** Profile photo as a data URL, or null for initials. */
+  photo: string | null;
+  loadPhoto(): Promise<void>;
   updateSettings(section: SettingsSection, patch: Frontmatter): Promise<void>;
   reload(...c: Collection[]): Promise<void>;
   ensure(...c: Collection[]): void;
@@ -328,6 +331,8 @@ export const useHub = create<HubState>((set, get) => {
     status: null,
     bootError: null,
     settings: DEFAULT_SETTINGS,
+    photo: null,
+    loadPhoto: async () => set({ photo: await api.profilePhoto().catch(() => null) }),
     data: EMPTY,
     loaded: {},
     sync: null,
@@ -355,6 +360,7 @@ export const useHub = create<HubState>((set, get) => {
       const next = { ...DEFAULT_SETTINGS } as Settings;
       sections.forEach((s, i) => (next[s] = { ...DEFAULT_SETTINGS[s], ...got[i] }));
       set({ settings: next });
+      void get().loadPhoto();
     },
     updateSettings: async (section, patch) => {
       // optimistic: the UI switches instantly, the file follows

@@ -303,3 +303,11 @@ export function useNow(intervalMs = 1000): Date {
   }, [intervalMs]);
   return now;
 }
+
+/** Round profile picture: the user's photo, or their initials. */
+export function Avatar({ name, size, className = "av", style }: { name: string; size?: number; className?: string; style?: CSSProperties }) {
+  const photo = useHub((s) => s.photo);
+  const st: CSSProperties = { ...(size ? { width: size, height: size, fontSize: Math.round(size * 0.36) } : {}), ...style };
+  if (photo) return <div className={`${className} hasphoto`} style={{ ...st, backgroundImage: `url("${photo}")` }} role="img" aria-label={name} title={name} />;
+  return <div className={className} style={st} title={name}>{name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("")}</div>;
+}

@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import { useHub, type Tab, type View } from "../store/hub";
 import { TabCtx, type TabApi } from "./ui";
+import { recordModule } from "./modules";
 import { Dashboard } from "../modules/dashboard/Dashboard";
 import { StudyHome } from "../modules/study/StudyHome";
 import { TopicPage } from "../modules/study/TopicPage";
@@ -44,19 +45,31 @@ function Body({ view }: { view: View }) {
   }
 }
 
+function parentView(v: View): View | null {
+  switch (v.kind) {
+    case "module": return null;
+    case "record": return { kind: "module", module: recordModule(v.type) };
+    case "chapter": return { kind: "topic", dir: v.dir.split("/").slice(0, 2).join("/"), name: v.topic };
+    default: return { kind: "module", module: "study" };
+  }
+}
+
 export const TabView = memo(function TabView({ tab, visible }: { tab: Tab; visible: boolean }) {
   const open = useHub((s) => s.open);
   const back = useHub((s) => s.back);
+  // A page opened straight into a new tab still gets a Back button: it goes to its module's home.
+  const vkey = JSON.stringify(tab.view);
+  const parent = useMemo(() => parentView(tab.view), [vkey]); // eslint-disable-line react-hooks/exhaustive-deps
   const api: TabApi = useMemo(
     () => ({
       tabId: tab.id,
       nav: (v) => open(v, "nav", tab.id),
       open: (v, mode = "tab") => open(v, mode, tab.id),
-      back: () => back(tab.id),
-      canBack: tab.history.length > 0,
+      back: () => (tab.history.length > 0 ? back(tab.id) : parent && open(parent, "nav", tab.id)),
+      canBack: tab.history.length > 0 || !!parent,
       visible,
     }),
-    [tab.id, tab.history.length, visible, open, back],
+    [tab.id, tab.history.length, visible, open, back, parent],
   );
   return (
     <TabCtx.Provider value={api}>

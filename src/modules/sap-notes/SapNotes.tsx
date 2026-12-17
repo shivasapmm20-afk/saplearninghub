@@ -4,8 +4,10 @@ import { api } from "../../lib/api";
 import { day, list, str } from "../../lib/fm";
 import { shortDate } from "../../lib/dates";
 import { recordView, useHub } from "../../store/hub";
-import { Btn, Card, Chip, Empty, errText, Field, Loading, Modal, PageHead, rise, Seg, useOpener, useTab } from "../../app/ui";
+import { Btn, Card, Chip, Empty, errText, Field, Loading, Modal, PageHead, rise, useOpener, useTab } from "../../app/ui";
 import { Icon } from "../../app/icons";
+import type { Rec } from "../../lib/records";
+import { DateFilterBar, dateBounds, inRange, NO_DATE_FILTER, SortSelect, type DateFilter } from "../../app/ListTools";
 
 export function AddNoteModal({ onClose }: { onClose: () => void }) {
   const [no, setNo] = useState("");
@@ -25,7 +27,7 @@ export function AddNoteModal({ onClose }: { onClose: () => void }) {
       const c = await api.createRecord("sap_note", { note_no: no.trim(), title: title.trim() });
       await reload("notes");
       onClose();
-      tab.open({ kind: "record", path: c.path, title: `Note ${no.trim().replace(/^0+/, "")}`, type: "sap-note" }, "tab");
+      tab.nav({ kind: "record", path: c.path, title: `Note ${no.trim().replace(/^0+/, "")}`, type: "sap-note" });
     } catch (e) {
       setErr(errText(e));
     }
@@ -63,7 +65,10 @@ export function SapNotes() {
   const [q, setQ] = useState("");
   const [comp, setComp] = useState("");
   const [tcode, setTcode] = useState("");
-  const [sort, setSort] = useState<"new" | "old" | "no">("new");
+  const [sort, setSort] = useState<"new" | "old" | "no" | "az" | "comp">("new");
+  const [dates, setDates] = useState<DateFilter>(NO_DATE_FILTER);
+  const bounds = dateBounds(dates);
+  const found = (n: Rec) => day(n.fm, "found_on") || str(n.fm, "created").slice(0, 10);
   const [adding, setAdding] = useState(false);
   useEffect(() => ensure("notes", "study"), [ensure]);
 
@@ -73,6 +78,7 @@ export function SapNotes() {
   const rows = notes
     .filter((n) => !comp || str(n.fm, "component").toUpperCase().startsWith(comp.toUpperCase()))
     .filter((n) => !tcode || list(n.fm, "tcodes").map((t) => t.toUpperCase()).includes(tcode))
+    .filter((n) => inRange(found(n), bounds))
     .filter((n) => {
       if (!q.trim()) return true;
       const hay = `${str(n.fm, "note_no")} ${str(n.fm, "title")} ${list(n.fm, "tcodes").join(" ")} ${str(n.fm, "component")} ${str(n.fm, "found_in")} ${list(n.fm, "tags").join(" ")} ${n.body}`.toLowerCase();
@@ -80,8 +86,10 @@ export function SapNotes() {
     })
     .sort((a, b) => {
       if (sort === "no") return Number(str(a.fm, "note_no")) - Number(str(b.fm, "note_no"));
-      const da = day(a.fm, "found_on") || str(a.fm, "created");
-      const db = day(b.fm, "found_on") || str(b.fm, "created");
+      if (sort === "az") return str(a.fm, "title").localeCompare(str(b.fm, "title"), undefined, { sensitivity: "base" });
+      if (sort === "comp") return str(a.fm, "component").localeCompare(str(b.fm, "component")) || Number(str(a.fm, "note_no")) - Number(str(b.fm, "note_no"));
+      const da = found(a);
+      const db = found(b);
       return sort === "new" ? db.localeCompare(da) : da.localeCompare(db);
     });
 
@@ -103,7 +111,8 @@ export function SapNotes() {
           </select>
         )}
         <span className="grow" />
-        <Seg value={sort} onChange={setSort} label="Sort" options={[["new", "Found on ↓"], ["old", "Found on ↑"], ["no", "Number"]]} />
+        <DateFilterBar value={dates} onChange={setDates} label="Found" />
+        <SortSelect value={sort} onChange={setSort} options={[["new", "Newest first"], ["old", "Oldest first"], ["no", "Note number"], ["az", "Title A–Z"], ["comp", "Component"]]} />
       </div>
       {!loaded ? (
         <Loading />

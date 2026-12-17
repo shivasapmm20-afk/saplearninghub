@@ -5,10 +5,10 @@ import { api, chipText } from "../lib/api";
 import { hhmm } from "../lib/dates";
 import { str } from "../lib/fm";
 import { Icon, type IconName } from "./icons";
-import { MODULE, NAV, type ModuleId } from "./modules";
-import { initials } from "./LockScreen";
+import { MODULE, NAV, recordModule } from "./modules";
+
 import { TabView } from "./TabView";
-import { IconBtn, openItems } from "./ui";
+import { Avatar, IconBtn, openItems } from "./ui";
 
 export function SyncChip({ compact }: { compact?: boolean }) {
   const sync = useHub((s) => s.sync);
@@ -96,7 +96,7 @@ function Sidebar() {
           <button className={`nav ${curModule === "settings" ? "on" : ""}`} style={{ width: "auto" }} onClick={() => open(moduleView("settings"), "tab")}><Icon name="gear" />Settings</button>
         </div>
         <div className="prof">
-          <div className="av">{initials(name)}</div>
+          <Avatar name={name} />
           <div className="grow" style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }} className="trunc">{name}</div>
             <div className="tiny muted trunc">{str(profile, "role", "SAP MM Consultant")}</div>
@@ -107,19 +107,6 @@ function Sidebar() {
   );
 }
 
-export function recordModule(type: string): ModuleId {
-  switch (type) {
-    case "sap-note": return "sap-notes";
-    case "question": return "interview";
-    case "goal": case "exam": return "exams";
-    case "link": return "links";
-    case "book": return "books";
-    case "task": return "tasks";
-    case "journal": return "journal";
-    case "syllabus": return "syllabus";
-    default: return "search";
-  }
-}
 
 function TabStrip({ onHome }: { onHome: () => void }) {
   const tabs = useHub((s) => s.tabs);
@@ -206,9 +193,9 @@ function TopBar({ metro, onHome }: { metro: boolean; onHome: () => void }) {
       <Bell />
       <IconBtn icon="lock" label="Lock (Ctrl+L)" onClick={() => void lock()} />
       <IconBtn icon="gear" label="Settings" onClick={() => open(moduleView("settings"), "tab")} />
-      <div className="av" style={{ width: 32, height: 32, fontSize: 12 }} title={str(profile, "display_name", "Shiva Arul")}>
-        {initials(str(profile, "display_name", "Shiva Arul"))}
-      </div>
+      <button className="avbtn" aria-label="Profile" onClick={() => open(moduleView("settings", "profile"), "tab")}>
+        <Avatar name={str(profile, "display_name", "Shiva Arul")} size={32} />
+      </button>
     </div>
   );
 }

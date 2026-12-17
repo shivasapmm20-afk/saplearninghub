@@ -57,6 +57,7 @@ function doc(path: string): T.HubDocument {
 
 const state = {
   setup: true,
+  photo: null as string | null,
   unlocked: false,
   pin: "1234",
   fails: 0,
@@ -260,6 +261,9 @@ async function handle(cmd: string, a?: Args): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 15));
   switch (cmd) {
     case "app_status": return status();
+    case "profile_photo": return state.photo ?? null;
+    case "profile_photo_set": state.photo = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1ba1e2"/><stop offset="1" stop-color="#7b2fd0"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="40" r="18" fill="#fff" opacity=".9"/><ellipse cx="50" cy="92" rx="32" ry="26" fill="#fff" opacity=".9"/></svg>'); return state.photo;
+    case "profile_photo_remove": state.photo = null; return null;
     case "storage_get": case "storage_set": return { path: "G:\\My Drive", detected: !a?.path, google_drive: "G:\\My Drive" };
     case "lock_screen": return { display_name: String(state.settings.profile.display_name), clock_24h: true, auto_lock_minutes: 15, wallpaper_interval_s: 8, wallpaper_count: 0 };
     case "lock_screen_wallpaper": return null;
