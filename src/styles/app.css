@@ -278,3 +278,48 @@ table.t.dense td .trunc{max-width:100%}
 .rowact{width:28px;height:28px;opacity:.55;transition:opacity .15s}
 .clickrow:hover .rowact,.rowact:focus-visible{opacity:1}
 .rowact[title="Move to bin"]:hover{color:var(--bad)}
+
+/* ---------- iOS-style lock screen ---------- */
+.lock.ios{outline:none;cursor:default;font-family:-apple-system,"SF Pro Display","Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif}
+.lock.ios .wp{transition:opacity 1.6s ease,filter .6s var(--ease),transform .6s var(--ease)}
+.lock.ios.pinstage .wp{filter:blur(28px) saturate(1.3) brightness(.8);transform:scale(1.08)}
+.lock.ios .veil{transition:background .6s}
+.lock.ios.pinstage .veil{background:rgba(0,0,0,.28)}
+.lock.ios section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;transition:opacity .45s var(--ease),transform .55s var(--ease)}
+.ios-lock{padding-top:7vh;cursor:pointer}
+.lock.ios.pinstage .ios-lock{opacity:0;transform:translateY(-60px) scale(.97);pointer-events:none}
+.ios-pin{justify-content:center;opacity:0;transform:scale(1.06);pointer-events:none}
+.lock.ios.pinstage .ios-pin{opacity:1;transform:none;pointer-events:auto}
+.ios-padlock{opacity:.9;margin-bottom:10px}
+.ios-padlock svg.i{width:20px;height:20px}
+.ios-date{font-size:22px;font-weight:600;letter-spacing:.2px;text-shadow:0 1px 10px rgba(0,0,0,.25)}
+.ios-clock{font-size:clamp(110px,15vw,180px);font-weight:700;line-height:.95;letter-spacing:-3px;margin-top:2px;background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 24px rgba(0,0,0,.25));font-variant-numeric:tabular-nums}
+.ios-who{margin-top:auto;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:99px;background:rgba(255,255,255,.14);border:.5px solid rgba(255,255,255,.3);backdrop-filter:blur(20px) saturate(1.4)}
+.ios-who .hello{font-size:17px;font-weight:600;margin:0;text-shadow:none}
+.lock .avatar.sm{width:40px;height:40px;margin:0;font-size:15px;border-width:2px}
+.ios-swipe{margin-top:22px;font-size:14px;opacity:.85;animation:iosPulse 2.4s ease-in-out infinite}
+.ios-homebar{width:140px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);margin:12px 0 18px}
+@keyframes iosPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.ios-pin .avatar{margin:0 0 10px;width:72px;height:72px;font-size:26px}
+.ios-pin .hello{font-size:20px;font-weight:600;margin:0 0 18px}
+.ios-title{font-size:17px;font-weight:500;min-height:22px}
+.ios-dots{display:flex;gap:16px;margin:16px 0 30px;min-height:14px}
+.ios-dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid rgba(255,255,255,.95);transition:background .15s,transform .15s var(--spring)}
+.ios-dots i.on{background:#fff;transform:scale(1.05)}
+.ios-pad{display:grid;grid-template-columns:repeat(3,78px);gap:16px 26px}
+.ios-pad button{width:78px;height:78px;border-radius:50%;border:0;color:#fff;background:rgba(255,255,255,.16);backdrop-filter:blur(24px) saturate(1.5);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:background .25s,transform .12s;font-family:inherit}
+.ios-pad button:hover{background:rgba(255,255,255,.24)}
+.ios-pad button:active{background:rgba(255,255,255,.55);transform:scale(.96);transition:none}
+.ios-pad button:disabled{opacity:.4;cursor:not-allowed}
+.ios-pad .n{font-size:34px;font-weight:400;line-height:1}
+.ios-pad .l{font-size:10px;font-weight:600;letter-spacing:2.2px;margin-top:2px;opacity:.9;min-height:11px}
+.ios-pad button.txt,.ios-foot .txt{background:transparent;backdrop-filter:none;font-size:16px;font-weight:500}
+.ios-pad button.txt:hover{background:rgba(255,255,255,.08)}
+.ios-pad button.go{background:rgba(255,255,255,.9);color:#0b1a2a}
+.ios-pad button.go svg.i{width:26px;height:26px}
+.ios-foot{margin-top:22px;font-size:13px;opacity:.8;min-height:24px}
+.ios-foot .txt{border:0;color:#fff;cursor:pointer}
+.lock.ios .resetpin{margin-top:8px}
+.lock.ios .dots{bottom:46px}
+@media (max-height:780px){.ios-pad{grid-template-columns:repeat(3,64px);gap:12px 22px}.ios-pad button{width:64px;height:64px}.ios-pad .n{font-size:28px}.ios-pin .avatar{width:56px;height:56px}}
+@media (prefers-reduced-motion:reduce){.lock.ios section,.lock.ios .wp{transition:none}.ios-swipe{animation:none}}

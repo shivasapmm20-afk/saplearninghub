@@ -27,14 +27,14 @@ export function LockScreen() {
   const [walls, setWalls] = useState<string[]>([]);
   const [wall, setWall] = useState(0);
   const [pin, setPin] = useState("");
-  const [show, setShow] = useState(false);
+  const [stage, setStage] = useState<"lock" | "pin">("lock");
+  const root = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(false);
   const [caps, setCaps] = useState(false);
   const [cool, setCool] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const now = useNow(1000);
 
   useEffect(() => {
@@ -61,7 +61,13 @@ export function LockScreen() {
     return () => clearInterval(t);
   }, [cool]);
 
-  useEffect(() => input.current?.focus(), [forgot]);
+  useEffect(() => root.current?.focus(), [forgot, stage]);
+  // like a phone: the keypad goes away again after 30 s of no typing
+  useEffect(() => {
+    if (stage !== "pin" || forgot) return;
+    const t = setTimeout(() => { setPin(""); setErr(""); setStage("lock"); }, 30000);
+    return () => clearTimeout(t);
+  }, [stage, pin, forgot]);
 
   const fail = (msg: string) => {
     setErr(msg);
@@ -90,69 +96,86 @@ export function LockScreen() {
   const h24 = info?.clock_24h ?? true;
   const syncText = sync?.status.state === "failed" ? "Sync paused" : "Sync keeps running · content hidden";
 
+  const KEYS: [string, string][] = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"]];
+  const press = (d: string) => {
+    if (cool > 0) return;
+    setErr("");
+    setPin((p) => (p.length < 12 ? p + d : p));
+  };
+  const dots = Math.max(4, pin.length);
+
   return (
-    <div className={`lock ${leaving ? "unlocking" : ""}`} onKeyDown={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)}>
+    <div
+      className={`lock ios ${stage === "pin" ? "pinstage" : ""} ${leaving ? "unlocking" : ""}`}
+      tabIndex={-1}
+      ref={root}
+      onClick={() => stage === "lock" && setStage("pin")}
+      onWheel={(e) => stage === "lock" && e.deltaY > 0 && setStage("pin")}
+      onKeyDown={(e) => {
+        setCaps(e.getModifierState?.("CapsLock") ?? false);
+        if (forgot) return;
+        if (stage === "lock") {
+          setStage("pin");
+          if (/^\d$/.test(e.key)) press(e.key);
+          return;
+        }
+        if (/^\d$/.test(e.key)) press(e.key);
+        else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
+        else if (e.key === "Enter") void submit();
+        else if (e.key === "Escape") { setPin(""); setErr(""); setStage("lock"); }
+      }}
+    >
       {walls.map((w, i) => (
         <div key={i} className={`wp ${i === wall ? "on" : ""}`} style={{ background: w }} />
       ))}
       <div className="veil" />
-      <div className="center">
-        <div className="clock">{hhmm(now, h24).replace(/\s?[AP]M$/i, "")}</div>
-        <div className="date">{longDate(now)}</div>
-        <div className="hello">Welcome, {name}</div>
+
+      <section className="ios-lock" aria-hidden={stage !== "lock"}>
+        <div className="ios-padlock"><Icon name="lock" /></div>
+        <div className="ios-date">{longDate(now)}</div>
+        <div className="ios-clock">{hhmm(now, h24).replace(/\s?[AP]M$/i, "")}</div>
+        <div className="ios-who">
+          <Avatar name={name} className="avatar sm" />
+          <div className="hello">Welcome, {name}</div>
+        </div>
+        <div className="ios-swipe">Click, scroll or press any key to unlock</div>
+        <div className="ios-homebar" />
+      </section>
+
+      <section className="ios-pin" aria-hidden={stage !== "pin"} onClick={(e) => e.stopPropagation()}>
         <Avatar name={name} className="avatar" />
+        <div className="hello">Welcome, {name}</div>
         {forgot ? (
           <ResetPin onCancel={() => setForgot(false)} onDone={(s) => setStatus(s)} />
         ) : (
           <>
-            <form
-              className={`pin ${shake ? "shake" : ""}`}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit();
-              }}
-            >
-              <input
-                ref={input}
-                name="p"
-                type={show ? "text" : "password"}
-                inputMode="numeric"
-                placeholder={cool > 0 ? `Try again in ${cool} s` : "Enter PIN"}
-                aria-label="PIN"
-                autoComplete="off"
-                value={pin}
-                disabled={cool > 0}
-                onChange={(e) => {
-                  setPin(e.target.value);
-                  setErr("");
-                }}
-              />
-              <button type="button" aria-label={show ? "Hide PIN" : "Show PIN"} onClick={() => setShow(!show)}>
-                <Icon name="eye" />
-              </button>
-              <button type="submit" aria-label="Unlock">
-                <Icon name="arrow" />
-              </button>
-            </form>
-            <div className="hint">
-              {err || (caps ? "Caps Lock is on" : "")}
-              {!err && !caps && (
-                <button className="linkbtn" onClick={() => setForgot(true)}>
-                  Forgot PIN?
+            <div className="ios-title">{cool > 0 ? `Try again in ${cool} s` : err || (caps ? "Caps Lock is on" : "Enter PIN")}</div>
+            <div className={`ios-dots ${shake ? "shake" : ""}`} aria-label={`${pin.length} digits entered`}>
+              {Array.from({ length: dots }, (_, i) => <i key={i} className={i < pin.length ? "on" : ""} />)}
+            </div>
+            <div className="ios-pad" role="group" aria-label="PIN keypad">
+              {KEYS.map(([d, l]) => (
+                <button key={d} type="button" disabled={cool > 0} onClick={() => press(d)} aria-label={d}>
+                  <span className="n">{d}</span><span className="l">{l}</span>
                 </button>
+              ))}
+              <button type="button" className="txt" onClick={() => setForgot(true)}>Forgot?</button>
+              <button type="button" disabled={cool > 0} onClick={() => press("0")} aria-label="0"><span className="n">0</span></button>
+              {pin.length >= 4 ? (
+                <button type="button" className="go" aria-label="Unlock" onClick={() => void submit()}><Icon name="arrow" /></button>
+              ) : (
+                <button type="button" className="txt" onClick={() => (pin ? setPin((p) => p.slice(0, -1)) : setStage("lock"))}>{pin ? "Delete" : "Cancel"}</button>
               )}
             </div>
+            <div className="ios-foot">{pin.length >= 4 ? <button type="button" className="txt" onClick={() => setPin((p) => p.slice(0, -1))}>Delete</button> : <span>Type with the keyboard or tap the numbers</span>}</div>
           </>
         )}
-      </div>
-      <div className="corner-l">
-        <Icon name="image" /> Wallpaper {wall + 1} of {walls.length || 1}
-        {walls.length > 1 ? ` · changes every ${info?.wallpaper_interval_s ?? 8} s` : ""}
-      </div>
-      {walls.length > 1 && (
+      </section>
+
+      {walls.length > 1 && stage === "lock" && (
         <div className="dots">
           {walls.map((_, i) => (
-            <button key={i} aria-label={`Wallpaper ${i + 1}`} className={i === wall ? "on" : ""} onClick={() => setWall(i)} />
+            <button key={i} aria-label={`Wallpaper ${i + 1}`} className={i === wall ? "on" : ""} onClick={(e) => { e.stopPropagation(); setWall(i); }} />
           ))}
         </div>
       )}
