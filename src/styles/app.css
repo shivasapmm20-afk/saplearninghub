@@ -290,8 +290,6 @@ table.t.dense td .trunc{max-width:100%}
 .lock.ios.pinstage .ios-lock{opacity:0;transform:translateY(-60px) scale(.97);pointer-events:none}
 .ios-pin{justify-content:center;opacity:0;transform:scale(1.06);pointer-events:none}
 .lock.ios.pinstage .ios-pin{opacity:1;transform:none;pointer-events:auto}
-.ios-padlock{opacity:.9;margin-bottom:10px}
-.ios-padlock svg.i{width:20px;height:20px}
 .ios-date{font-size:22px;font-weight:600;letter-spacing:.2px;text-shadow:0 1px 10px rgba(0,0,0,.25)}
 .ios-clock{font-size:clamp(110px,15vw,180px);font-weight:700;line-height:.95;letter-spacing:-3px;margin-top:2px;background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 24px rgba(0,0,0,.25));font-variant-numeric:tabular-nums}
 .ios-who{margin-top:auto;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:99px;background:rgba(255,255,255,.14);border:.5px solid rgba(255,255,255,.3);backdrop-filter:blur(20px) saturate(1.4)}
@@ -302,24 +300,22 @@ table.t.dense td .trunc{max-width:100%}
 @keyframes iosPulse{0%,100%{opacity:.55}50%{opacity:1}}
 .ios-pin .avatar{margin:0 0 10px;width:72px;height:72px;font-size:26px}
 .ios-pin .hello{font-size:20px;font-weight:600;margin:0 0 18px}
-.ios-title{font-size:17px;font-weight:500;min-height:22px}
-.ios-dots{display:flex;gap:16px;margin:16px 0 30px;min-height:14px}
-.ios-dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid rgba(255,255,255,.95);transition:background .15s,transform .15s var(--spring)}
-.ios-dots i.on{background:#fff;transform:scale(1.05)}
-.ios-pad{display:grid;grid-template-columns:repeat(3,78px);gap:16px 26px}
-.ios-pad button{width:78px;height:78px;border-radius:50%;border:0;color:#fff;background:rgba(255,255,255,.16);backdrop-filter:blur(24px) saturate(1.5);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:background .25s,transform .12s;font-family:inherit}
-.ios-pad button:hover{background:rgba(255,255,255,.24)}
-.ios-pad button:active{background:rgba(255,255,255,.55);transform:scale(.96);transition:none}
-.ios-pad button:disabled{opacity:.4;cursor:not-allowed}
-.ios-pad .n{font-size:34px;font-weight:400;line-height:1}
-.ios-pad .l{font-size:10px;font-weight:600;letter-spacing:2.2px;margin-top:2px;opacity:.9;min-height:11px}
-.ios-pad button.txt,.ios-foot .txt{background:transparent;backdrop-filter:none;font-size:16px;font-weight:500}
-.ios-pad button.txt:hover{background:rgba(255,255,255,.08)}
-.ios-pad button.go{background:rgba(255,255,255,.9);color:#0b1a2a}
-.ios-pad button.go svg.i{width:26px;height:26px}
-.ios-foot{margin-top:22px;font-size:13px;opacity:.8;min-height:24px}
-.ios-foot .txt{border:0;color:#fff;cursor:pointer}
 .lock.ios .resetpin{margin-top:8px}
 .lock.ios .dots{bottom:46px}
-@media (max-height:780px){.ios-pad{grid-template-columns:repeat(3,64px);gap:12px 22px}.ios-pad button{width:64px;height:64px}.ios-pad .n{font-size:28px}.ios-pin .avatar{width:56px;height:56px}}
+/* Mac-style PIN box: typed on the keyboard, no on-screen keypad */
+.mac-pin{position:relative;width:260px;display:flex;align-items:center}
+.mac-pin input{width:100%;height:40px;border-radius:99px;border:.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.18);backdrop-filter:blur(24px) saturate(1.5);color:#fff;font-size:16px;padding:0 46px 0 18px;letter-spacing:4px;outline:none;font-family:inherit;transition:background .2s,box-shadow .2s;text-align:center}
+.mac-pin input::placeholder{color:rgba(255,255,255,.75);letter-spacing:.2px}
+.mac-pin input:focus{background:rgba(255,255,255,.24);box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.mac-pin input:disabled{opacity:.7}
+.mac-pin .go{position:absolute;right:5px;width:30px;height:30px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(255,255,255,.9);color:#0b1a2a;cursor:pointer;transition:opacity .2s,transform .12s}
+.mac-pin .go:disabled{opacity:.35;cursor:default}
+.mac-pin .go:active{transform:scale(.92)}
+.mac-pin .go svg.i{width:16px;height:16px}
+.mac-pin.shake{animation:shake .42s}
+.mac-hint{margin-top:12px;font-size:13px;opacity:.85;min-height:18px;text-shadow:0 1px 6px rgba(0,0,0,.3)}
+.mac-links{margin-top:18px;display:flex;gap:8px;align-items:center;font-size:13px;opacity:.85}
+.mac-links .txt{background:transparent;border:0;color:#fff;cursor:pointer;font-size:13px;font-family:inherit;padding:2px 4px}
+.mac-links .txt:hover{text-decoration:underline}
+@media (max-height:780px){.ios-pin .avatar{width:56px;height:56px}}
 @media (prefers-reduced-motion:reduce){.lock.ios section,.lock.ios .wp{transition:none}.ios-swipe{animation:none}}

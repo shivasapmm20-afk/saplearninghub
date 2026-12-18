@@ -29,6 +29,7 @@ export function LockScreen() {
   const [pin, setPin] = useState("");
   const [stage, setStage] = useState<"lock" | "pin">("lock");
   const root = useRef<HTMLDivElement>(null);
+  const pinRef = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(false);
   const [caps, setCaps] = useState(false);
@@ -61,8 +62,12 @@ export function LockScreen() {
     return () => clearInterval(t);
   }, [cool]);
 
-  useEffect(() => root.current?.focus(), [forgot, stage]);
-  // like a phone: the keypad goes away again after 30 s of no typing
+  useEffect(() => {
+    if (stage === "pin" && !forgot) setTimeout(() => pinRef.current?.focus(), 60);
+    else root.current?.focus();
+  }, [forgot, stage]);
+  useEffect(() => { if (cool === 0 && stage === "pin") pinRef.current?.focus(); }, [cool, stage]);
+  // the PIN box goes away again after 30 s of no typing
   useEffect(() => {
     if (stage !== "pin" || forgot) return;
     const t = setTimeout(() => { setPin(""); setErr(""); setStage("lock"); }, 30000);
@@ -74,6 +79,7 @@ export function LockScreen() {
     setShake(true);
     setPin("");
     setTimeout(() => setShake(false), 450);
+    setTimeout(() => pinRef.current?.focus(), 0);
   };
 
   const submit = async () => {
@@ -96,13 +102,11 @@ export function LockScreen() {
   const h24 = info?.clock_24h ?? true;
   const syncText = sync?.status.state === "failed" ? "Sync paused" : "Sync keeps running · content hidden";
 
-  const KEYS: [string, string][] = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"]];
   const press = (d: string) => {
     if (cool > 0) return;
     setErr("");
     setPin((p) => (p.length < 12 ? p + d : p));
   };
-  const dots = Math.max(4, pin.length);
 
   return (
     <div
@@ -112,17 +116,12 @@ export function LockScreen() {
       onClick={() => stage === "lock" && setStage("pin")}
       onWheel={(e) => stage === "lock" && e.deltaY > 0 && setStage("pin")}
       onKeyDown={(e) => {
+        if (forgot || stage !== "lock") return;
         setCaps(e.getModifierState?.("CapsLock") ?? false);
-        if (forgot) return;
-        if (stage === "lock") {
-          setStage("pin");
-          if (/^\d$/.test(e.key)) press(e.key);
-          return;
-        }
+        if (e.key === "Tab") return;
+        e.preventDefault();
+        setStage("pin");
         if (/^\d$/.test(e.key)) press(e.key);
-        else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
-        else if (e.key === "Enter") void submit();
-        else if (e.key === "Escape") { setPin(""); setErr(""); setStage("lock"); }
       }}
     >
       {walls.map((w, i) => (
@@ -149,25 +148,39 @@ export function LockScreen() {
           <ResetPin onCancel={() => setForgot(false)} onDone={(s) => setStatus(s)} />
         ) : (
           <>
-            <div className="ios-title">{cool > 0 ? `Try again in ${cool} s` : err || (caps ? "Caps Lock is on" : "Enter PIN")}</div>
-            <div className={`ios-dots ${shake ? "shake" : ""}`} aria-label={`${pin.length} digits entered`}>
-              {Array.from({ length: dots }, (_, i) => <i key={i} className={i < pin.length ? "on" : ""} />)}
+            <form
+              className={`mac-pin ${shake ? "shake" : ""}`}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+            >
+              <input
+                ref={pinRef}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-label="PIN"
+                placeholder={cool > 0 ? `Try again in ${cool} s` : "Enter PIN"}
+                disabled={cool > 0}
+                value={pin}
+                onChange={(e) => {
+                  setErr("");
+                  setPin(e.target.value.replace(/\D/g, "").slice(0, 12));
+                }}
+                onKeyDown={(e) => {
+                  setCaps(e.getModifierState?.("CapsLock") ?? false);
+                  if (e.key === "Escape") { setPin(""); setErr(""); setStage("lock"); }
+                }}
+              />
+              <button type="submit" className="go" aria-label="Unlock" disabled={!pin || cool > 0}><Icon name="arrow" /></button>
+            </form>
+            <div className="mac-hint">{err || (caps ? "Caps Lock is on" : "Type your PIN and press Enter")}</div>
+            <div className="mac-links">
+              <button type="button" className="txt" onClick={() => setForgot(true)}>Forgot PIN?</button>
+              <span>·</span>
+              <button type="button" className="txt" onClick={() => { setPin(""); setErr(""); setStage("lock"); }}>Cancel</button>
             </div>
-            <div className="ios-pad" role="group" aria-label="PIN keypad">
-              {KEYS.map(([d, l]) => (
-                <button key={d} type="button" disabled={cool > 0} onClick={() => press(d)} aria-label={d}>
-                  <span className="n">{d}</span><span className="l">{l}</span>
-                </button>
-              ))}
-              <button type="button" className="txt" onClick={() => setForgot(true)}>Forgot?</button>
-              <button type="button" disabled={cool > 0} onClick={() => press("0")} aria-label="0"><span className="n">0</span></button>
-              {pin.length >= 4 ? (
-                <button type="button" className="go" aria-label="Unlock" onClick={() => void submit()}><Icon name="arrow" /></button>
-              ) : (
-                <button type="button" className="txt" onClick={() => (pin ? setPin((p) => p.slice(0, -1)) : setStage("lock"))}>{pin ? "Delete" : "Cancel"}</button>
-              )}
-            </div>
-            <div className="ios-foot">{pin.length >= 4 ? <button type="button" className="txt" onClick={() => setPin((p) => p.slice(0, -1))}>Delete</button> : <span>Type with the keyboard or tap the numbers</span>}</div>
           </>
         )}
       </section>
