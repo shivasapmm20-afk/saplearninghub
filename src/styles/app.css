@@ -282,9 +282,9 @@ table.t.dense td .trunc{max-width:100%}
 /* ---------- iOS-style lock screen ---------- */
 .lock.ios{outline:none;cursor:default;font-family:-apple-system,"SF Pro Display","Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif}
 .lock.ios .wp{transition:opacity 1.6s ease,filter .6s var(--ease),transform .6s var(--ease)}
-.lock.ios.pinstage .wp{filter:blur(28px) saturate(1.3) brightness(.8);transform:scale(1.08)}
 .lock.ios .veil{transition:background .6s}
-.lock.ios.pinstage .veil{background:rgba(0,0,0,.28)}
+.lock.ios.pinstage .veil{background:radial-gradient(520px 360px at 50% 50%,rgba(0,0,0,.32),transparent 75%),linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.35))}
+.lock.ios .ios-pin .hello{text-shadow:0 1px 10px rgba(0,0,0,.45)}
 .lock.ios section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;transition:opacity .45s var(--ease),transform .55s var(--ease)}
 .ios-lock{padding-top:7vh;cursor:pointer}
 .lock.ios.pinstage .ios-lock{opacity:0;transform:translateY(-60px) scale(.97);pointer-events:none}
@@ -304,9 +304,9 @@ table.t.dense td .trunc{max-width:100%}
 .lock.ios .dots{bottom:46px}
 /* Mac-style PIN box: typed on the keyboard, no on-screen keypad */
 .mac-pin{position:relative;width:260px;display:flex;align-items:center}
-.mac-pin input{width:100%;height:40px;border-radius:99px;border:.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.18);backdrop-filter:blur(24px) saturate(1.5);color:#fff;font-size:16px;padding:0 46px 0 18px;letter-spacing:4px;outline:none;font-family:inherit;transition:background .2s,box-shadow .2s;text-align:center}
+.mac-pin input{width:100%;height:40px;border-radius:99px;border:.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.35);color:#fff;font-size:16px;padding:0 46px 0 18px;letter-spacing:4px;outline:none;font-family:inherit;transition:background .2s,box-shadow .2s;text-align:center}
 .mac-pin input::placeholder{color:rgba(255,255,255,.75);letter-spacing:.2px}
-.mac-pin input:focus{background:rgba(255,255,255,.24);box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.mac-pin input:focus{background:rgba(0,0,0,.45);box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .mac-pin input:disabled{opacity:.7}
 .mac-pin .go{position:absolute;right:5px;width:30px;height:30px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(255,255,255,.9);color:#0b1a2a;cursor:pointer;transition:opacity .2s,transform .12s}
 .mac-pin .go:disabled{opacity:.35;cursor:default}
