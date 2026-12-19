@@ -531,6 +531,7 @@ pub fn create_record(
                 .unwrap_or(false),
         )?,
         "journal_today" => records::journal_today(v)?,
+        "journal_day" => records::journal_day(v, &a("date"))?,
         "task" => records::create_task(v, &a("title"), &a("section"))?,
         "question" => records::create_question(v, &a("question"), &a("topic"))?,
         "goal" => records::create_goal(v, &a("title"))?,

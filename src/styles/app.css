@@ -324,3 +324,20 @@ table.t.dense td .trunc{max-width:100%}
 .tree .node:hover .rowmore,.tree .node:focus-within .rowmore,.tree .node .rowmore:focus-visible{opacity:1}
 .tree .node.addrow{width:100%;border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer;margin-top:6px;font:inherit}
 .tree .node.addrow:hover{color:var(--acc);border-color:var(--acc)}
+/* simple tasks calendar */
+.mcell.picked{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.mcell .madd{margin-left:auto;opacity:0;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--accent);transition:opacity .15s}
+.mcell .madd svg.i{width:14px;height:14px}
+.mcell:hover .madd,.mcell:focus-within .madd,.mcell.picked .madd{opacity:1}
+.mcell .madd:hover{background:var(--surface2)}
+.mev{cursor:pointer}
+.mev.done{opacity:.55;text-decoration:line-through}
+.tline{display:flex;align-items:center;gap:10px;padding:7px 4px;border-radius:8px}
+.tline:hover{background:var(--surface2)}
+.tline .tl-title{flex:1;min-width:0;text-align:left;font:inherit;font-size:13px;color:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;padding:0}
+.tline.done .tl-title{text-decoration:line-through;opacity:.6}
+/* journal learning log */
+.jlog td{vertical-align:middle}
+.chip .chip-x{display:inline-grid;place-items:center;width:16px;height:16px;margin:0 -4px 0 0;border-radius:50%;color:inherit;opacity:.6;font-size:14px;line-height:1;padding:0}
+.chip .chip-x:hover{opacity:1;background:rgba(0,0,0,.08)}
+.chip .chip-x svg.i{width:11px;height:11px}

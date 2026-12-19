@@ -110,14 +110,27 @@ pub fn create_link(v: &Vault, url: &str, title: &str, allow_duplicate: bool) -> 
 
 /// "Today" button: opens or creates `06-journal/YYYY/YYYY-MM-DD.md`.
 pub fn journal_today(v: &Vault) -> Result<Created> {
-    let today = time::today(time::now());
+    journal_day(v, &time::today(time::now()))
+}
+
+/// Create (or return) the journal entry for any day, `YYYY-MM-DD`.
+pub fn journal_day(v: &Vault, date: &str) -> Result<Created> {
+    let ok = date.len() == 10
+        && date.char_indices().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
+        && chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok();
+    if !ok {
+        return Err(HubError::Invalid("Pick a date like 2026-12-19".into()));
+    }
+    let today = date;
     let rel = format!("06-journal/{}/{today}.md", &today[..4]);
     if v.exists(&rel) {
         let raw = v.read(&rel)?.raw;
         let body_offset = raw.len() - crate::frontmatter::split(&raw).body.len();
         return Ok(Created { path: rel.clone(), dir: rel.rsplit_once('/').unwrap().0.into(), body_offset });
     }
-    create(v, "journal", &rel, &Vars::new())
+    let mut vars = Vars::new();
+    vars.raw("today", today);
+    create(v, "journal", &rel, &vars)
 }
 
 pub fn create_task(v: &Vault, title: &str, section: &str) -> Result<Created> {
@@ -213,6 +226,17 @@ mod tests {
         let v = Vault::new(d.path());
         crate::seed::ensure_structure(&v).unwrap();
         (d, v)
+    }
+
+    #[test]
+    fn journal_entry_for_any_day() {
+        let (_d, v) = setup();
+        let c = journal_day(&v, "2026-11-03").unwrap();
+        assert_eq!(c.path, "06-journal/2026/2026-11-03.md");
+        assert_eq!(v.read(&c.path).unwrap().frontmatter["date"].as_str().map(|s| &s[..10]), Some("2026-11-03"));
+        assert_eq!(journal_day(&v, "2026-11-03").unwrap().path, c.path);
+        assert!(journal_day(&v, "2026-13-40").is_err());
+        assert!(journal_day(&v, "../../x").is_err());
     }
 
     #[test]
