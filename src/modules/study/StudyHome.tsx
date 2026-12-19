@@ -7,7 +7,8 @@ import { relative } from "../../lib/dates";
 import { useHub, type View } from "../../store/hub";
 import { Icon, WordIcon, type IconName } from "../../app/icons";
 import { Btn, Card, Chip, Empty, errText, Field, Loading, Modal, openItems, rise, useOpener, useTab } from "../../app/ui";
-import type { ChapterSummary } from "../../lib/types";
+import type { ChapterSummary, SearchHit } from "../../lib/types";
+import { DocMatches, matchesOf } from "../../app/DocMatches";
 
 const TOPIC_ICONS: IconName[] = ["layers", "tree", "note", "library", "target", "flag", "trend", "user", "book", "check"];
 
@@ -53,7 +54,50 @@ function fmtSize(b: number): string {
 }
 
 /** Topic > Chapter tree table (expand / collapse), replacing the card grid. */
-export function StudyTree() {
+/** Matches inside the Word chapters for the Study search box. */
+function InsideDocs({ q }: { q: string }) {
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2) {
+      setHits(null);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      api.search(text, { kinds: ["chapter"] }, 0, 40).then((r) => live && setHits(r.hits.filter((h) => matchesOf(h).length > 0))).catch(() => live && setHits([]));
+    }, 220);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q]);
+  if (!hits) return null;
+  const places = hits.reduce((a, h) => a + matchesOf(h).length, 0);
+  return (
+    <div className="insidedocs" style={{ padding: "4px 18px 8px" }}>
+      <div className="row" style={{ gap: 8, padding: "10px 0 4px" }}>
+        <Icon name="search" />
+        <b>Inside your Word documents</b>
+        <span className="muted small">{hits.length ? `${places} place${places === 1 ? "" : "s"} in ${hits.length} document${hits.length === 1 ? "" : "s"}` : `No document mentions “${q.trim()}”`}</span>
+      </div>
+      {hits.map((h) => (
+        <div key={h.path} className="idoc">
+          <WordIcon size={26} />
+          <div style={{ minWidth: 0 }}>
+            <div className="idoc-h">
+              <b onClick={() => void openInWord(h.path)} title="Open in Word">{h.title}</b>
+              <span className="tiny muted">{h.breadcrumb.slice(1, 2).join(" › ")} · {matchesOf(h).length} match{matchesOf(h).length === 1 ? "" : "es"}</span>
+            </div>
+            <DocMatches hit={h} max={4} onOpen={() => void openInWord(h.path)} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function StudyTree({ query, onQuery }: { query?: string; onQuery?: (q: string) => void } = {}) {
   const topics = useHub((s) => s.data.topics);
   const chapters = useHub((s) => s.data.chapters);
   const tab = useTab();
@@ -66,7 +110,9 @@ export function StudyTree() {
       return {};
     }
   });
-  const [filter, setFilter] = useState("");
+  const [ownFilter, setOwnFilter] = useState("");
+  const filter = query ?? ownFilter;
+  const setFilter = onQuery ?? setOwnFilter;
   const save = (o: Record<string, boolean>) => {
     setOpen(o);
     localStorage.setItem("hub.studyTree", JSON.stringify(o));
@@ -84,10 +130,11 @@ export function StudyTree() {
   return (
     <div className="card treetable rise" style={{ padding: 0 }}>
       <div className="row tt-tools">
-        <input className="field slim" style={{ maxWidth: 280 }} placeholder="Filter topics and chapters…" aria-label="Filter chapters" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="field slim" style={{ maxWidth: 280 }} placeholder="Search names and text inside Word…" aria-label="Search chapters" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <span className="grow" />
         <Btn small ghost icon={allOpen ? "chev" : "chevd"} onClick={() => save(Object.fromEntries(rows.map((r) => [r.t.dir, !allOpen])))}>{allOpen ? "Collapse all" : "Expand all"}</Btn>
       </div>
+      <InsideDocs q={filter} />
       <table className="t tt" role="treegrid">
         <thead>
           <tr><th>Name</th><th style={{ width: 120 }}>Chapters</th><th style={{ width: 160 }}>Last saved</th><th style={{ width: 90 }}>Size</th><th style={{ width: 230 }} /></tr>
@@ -155,10 +202,10 @@ export function StudyHome() {
   const chapters = useHub((s) => s.data.chapters);
   const loaded = useHub((s) => s.loaded.study);
   const ensure = useHub((s) => s.ensure);
-  const setQuick = useHub((s) => s.setQuickSearch);
   const tab = useTab();
   const opener = useOpener();
   const [newTopic, setNewTopic] = useState(false);
+  const [q, setQ] = useState("");
   useEffect(() => ensure("study"), [ensure]);
 
   const recent = [...chapters].sort((a, b) => (b.modified ?? "").localeCompare(a.modified ?? "")).slice(0, 6);
@@ -170,12 +217,11 @@ export function StudyHome() {
         <div style={{ opacity: 0.9 }}>
           {topics.length} topic{topics.length === 1 ? "" : "s"} · {chapters.length} chapter{chapters.length === 1 ? "" : "s"} · each chapter is one Word file
         </div>
-        <button className="sbox" onClick={() => setQuick(true)} style={{ border: 0, width: "100%" }}>
+        <label className="sbox" style={{ width: "100%" }}>
           <Icon name="search" />
-          <span className="grow muted">Search chapter titles and text inside your Word files… e.g. “OBYC”</span>
-          <kbd>Ctrl</kbd>
-          <kbd>K</kbd>
-        </button>
+          <input className="grow sbox-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chapter names and the text inside your Word files… e.g. “OBYC”" aria-label="Search inside Study" />
+          {q && <button className="sbox-x" onClick={() => setQ("")} aria-label="Clear search">×</button>}
+        </label>
       </div>
       <div className="pagehead" style={{ marginTop: 26 }}>
         <div>
@@ -194,7 +240,7 @@ export function StudyHome() {
           <Empty icon="book" title="Create your first topic" text="A topic is a folder such as Procurement. Inside it, each chapter is a Word document named after the chapter." action={<Btn primary icon="plus" onClick={() => tab.nav({ kind: "new-chapter" })}>New chapter</Btn>} />
         </Card>
       ) : (
-        <StudyTree />
+        <StudyTree query={q} onQuery={setQ} />
       )}
       {recent.length > 0 && (
         <Card title="Recently edited" style={{ marginTop: 18 }} className="rise">

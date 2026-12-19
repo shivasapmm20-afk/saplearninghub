@@ -361,7 +361,7 @@ mod tests {
         );
         let bytes = std::fs::read(v.abs(&c.path).unwrap()).unwrap();
         assert_eq!(
-            docx::extract_text(&bytes).unwrap().trim(),
+            docx::extract_text(&bytes).unwrap().trim().trim_start_matches(docx::HEADING_MARK),
             "Account Determination"
         );
         // Topic was created on the fly; names are case-insensitively unique.
@@ -407,6 +407,6 @@ mod tests {
         v.write_bytes(USER_TEMPLATE, &tpl, None).unwrap();
         let c = create_chapter(&v, "Procurement", "Pricing").unwrap();
         let text = docx::extract_text(&std::fs::read(v.abs(&c.path).unwrap()).unwrap()).unwrap();
-        assert_eq!(text.trim(), "My template");
+        assert_eq!(text.trim().trim_start_matches(docx::HEADING_MARK), "My template");
     }
 }

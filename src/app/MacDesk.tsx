@@ -331,7 +331,6 @@ export function MacDesk() {
     ["File", [
       { label: "New chapter", icon: "plus", kbd: "Ctrl+N", run: () => open(newForView(frontTab?.view), "tab") },
       { label: "New task", icon: "check", run: () => open(moduleView("tasks"), "tab") },
-      { label: "Log what I learned", icon: "pen", run: () => open(moduleView("journal"), "tab") },
       { divider: true },
       { label: "Close window", icon: "x", kbd: "Ctrl+W", run: () => front && close(front) },
     ]],

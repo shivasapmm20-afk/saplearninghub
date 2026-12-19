@@ -99,8 +99,9 @@ export const api = {
   conflictResolve: (copy: string, resolution: T.Resolution) => invoke<string>("conflict_resolve", { copy, resolution }),
 
   // search
+  // Journal was removed from the app in 0.1.9: its files stay in the data repo but never show in search.
   search: (query: string, filters: T.SearchFilters = {}, offset = 0, limit = 50) =>
-    invoke<T.SearchResult>("search", { query, filters, offset, limit }),
+    invoke<T.SearchResult>("search", { query, filters: { exclude_kinds: ["journal"], ...filters }, offset, limit }),
   searchRebuild: () => invoke<number>("search_rebuild"),
 };
 

@@ -17,6 +17,8 @@ const W_TAGS: f32 = 2.0;
 const W_META: f32 = 1.0;
 const W_BODY: f32 = 1.0;
 const SNIPPET_CHARS: usize = 160;
+const MAX_MATCHES: usize = 8;
+use crate::docx::{HEADING_MARK, PAGE_MARK};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Hit {
@@ -28,13 +30,31 @@ pub struct Hit {
     pub snippet: String,
     /// Character ranges [start, end) inside `snippet` to highlight.
     pub highlights: Vec<(usize, usize)>,
+    /// Section heading the first match sits under (Word heading or Markdown `#`).
+    pub section: Option<String>,
+    /// Approximate page of the first match (Word files that record page breaks).
+    pub page: Option<u32>,
+    /// Every place inside the text where the words occur (up to MAX_MATCHES).
+    pub matches: Vec<Match>,
     pub score: f32,
+}
+
+/// One place inside a document where the searched words occur.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Match {
+    pub section: Option<String>,
+    pub page: Option<u32>,
+    pub snippet: String,
+    pub highlights: Vec<(usize, usize)>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Filters {
     #[serde(default)]
     pub kinds: Vec<String>,
+    /// Kinds to leave out (e.g. modules the user removed from the app).
+    #[serde(default)]
+    pub exclude_kinds: Vec<String>,
     pub topic: Option<String>,
     /// Study drill-down: chapter name within the topic.
     pub chapter: Option<String>,
@@ -362,10 +382,22 @@ impl SearchIndex {
             .take(limit)
             .map(|(id, score)| {
                 let d = self.docs[id].as_ref().unwrap();
-                let (snippet, highlights) = snippet(&d.body, &tokens);
+                let matches = find_matches(&d.body, &tokens, MAX_MATCHES);
+                let first = matches.first().cloned().unwrap_or_else(|| lead(&d.body));
                 let mut crumbs: Vec<String> = d.path.split('/').map(String::from).collect();
                 crumbs.pop();
-                Hit { path: d.path.clone(), kind: d.kind.clone(), title: d.title.clone(), breadcrumb: crumbs, snippet, highlights, score }
+                Hit {
+                    path: d.path.clone(),
+                    kind: d.kind.clone(),
+                    title: d.title.clone(),
+                    breadcrumb: crumbs,
+                    snippet: first.snippet,
+                    highlights: first.highlights,
+                    section: first.section,
+                    page: first.page,
+                    matches,
+                    score,
+                }
             })
             .collect();
         SearchResult { total, hits, facets, took_ms: t0.elapsed().as_millis() as u64 }
@@ -429,6 +461,9 @@ impl SearchIndex {
         if !f.kinds.is_empty() && !f.kinds.iter().any(|k| k == &d.kind) {
             return false;
         }
+        if f.exclude_kinds.iter().any(|k| k == &d.kind) {
+            return false;
+        }
         if let Some(t) = &f.topic {
             let in_path = d.path.split('/').any(|p| p.eq_ignore_ascii_case(t));
             if !d.topic.eq_ignore_ascii_case(t) && !in_path {
@@ -469,44 +504,103 @@ impl SearchIndex {
     }
 }
 
-/// A ~160-character window around the first match, with highlight ranges (in chars).
-fn snippet(body: &str, tokens: &[String]) -> (String, Vec<(usize, usize)>) {
+fn clean(c: char) -> char {
+    if c == '\n' || c == HEADING_MARK || c == PAGE_MARK || c == '\t' { ' ' } else { c }
+}
+
+/// The opening text of a document, used when the words only matched its title or path.
+fn lead(body: &str) -> Match {
     let chars: Vec<char> = body.chars().collect();
-    let lower: Vec<char> = body.to_lowercase().chars().collect();
-    // to_lowercase can change length for a few scripts; fall back to no highlights then.
-    let aligned = lower.len() == chars.len();
-    let find = |tok: &[char], from: usize| -> Option<usize> {
-        if tok.is_empty() || lower.len() < tok.len() {
-            return None;
-        }
-        (from..=lower.len() - tok.len()).find(|&i| lower[i..i + tok.len()] == *tok)
-    };
-    let toks: Vec<Vec<char>> = tokens.iter().map(|t| t.chars().collect()).collect();
-    let first = if aligned { toks.iter().filter_map(|t| find(t, 0)).min() } else { None };
-    let start = first.map(|f| f.saturating_sub(40)).unwrap_or(0);
-    let end = (start + SNIPPET_CHARS).min(chars.len());
-    let mut text: String = chars[start..end].iter().collect();
-    text = text.replace('\n', " ");
-    let mut highlights = Vec::new();
-    if aligned {
-        for t in &toks {
-            let mut i = start;
-            while let Some(p) = find(t, i) {
-                if p + t.len() > end {
-                    break;
-                }
-                highlights.push((p - start, p - start + t.len()));
-                i = p + t.len();
+    let end = SNIPPET_CHARS.min(chars.len());
+    let text: String = chars[..end].iter().map(|&c| clean(c)).collect();
+    let suffix = if end < chars.len() { "…" } else { "" };
+    Match { section: None, page: None, snippet: format!("{}{suffix}", text.trim()), highlights: vec![] }
+}
+
+/// Heading of the section that contains char position `pos`: the nearest heading
+/// line above it (Word heading paragraph, or a Markdown `#` line).
+fn section_at(chars: &[char], pos: usize) -> Option<String> {
+    let mut end = pos;
+    loop {
+        let start = chars[..end].iter().rposition(|&c| c == '\n').map(|i| i + 1).unwrap_or(0);
+        let line: String = chars[start..chars[start..].iter().position(|&c| c == '\n').map(|i| start + i).unwrap_or(chars.len())].iter().collect();
+        let l = line.trim_start_matches(PAGE_MARK);
+        if let Some(h) = l.strip_prefix(HEADING_MARK) {
+            let h = h.replace(PAGE_MARK, "").trim().to_string();
+            if !h.is_empty() {
+                return Some(h);
+            }
+        } else if l.starts_with('#') {
+            let h = l.trim_start_matches('#').trim().to_string();
+            if !h.is_empty() {
+                return Some(h);
             }
         }
-        highlights.sort();
+        if start == 0 {
+            return None;
+        }
+        end = start - 1;
     }
-    let prefix = if start > 0 { "…" } else { "" };
-    if !prefix.is_empty() {
-        highlights = highlights.into_iter().map(|(a, b)| (a + 1, b + 1)).collect();
+}
+
+/// Every place the tokens occur (one entry per ~snippet window), each with its
+/// section heading, approximate page and a highlighted snippet.
+fn find_matches(body: &str, tokens: &[String], max: usize) -> Vec<Match> {
+    let chars: Vec<char> = body.chars().collect();
+    let lower: Vec<char> = body.to_lowercase().chars().collect();
+    // to_lowercase can change length for a few scripts; skip in-text matches then.
+    if lower.len() != chars.len() || tokens.is_empty() {
+        return vec![];
     }
-    let suffix = if end < chars.len() { "…" } else { "" };
-    (format!("{prefix}{}{suffix}", text.trim_end()), highlights)
+    let toks: Vec<Vec<char>> = tokens.iter().map(|t| t.chars().collect()).filter(|t: &Vec<char>| !t.is_empty()).collect();
+    let mut hits: Vec<(usize, usize)> = Vec::new();
+    for t in &toks {
+        if lower.len() < t.len() {
+            continue;
+        }
+        let mut i = 0;
+        while i + t.len() <= lower.len() {
+            if lower[i..i + t.len()] == **t {
+                hits.push((i, i + t.len()));
+                i += t.len();
+            } else {
+                i += 1;
+            }
+        }
+    }
+    hits.sort();
+    let has_pages = chars.contains(&PAGE_MARK);
+    let mut out = Vec::new();
+    let mut covered = 0usize;
+    for &(p, _) in &hits {
+        if p < covered {
+            continue;
+        }
+        if out.len() >= max {
+            break;
+        }
+        let start = p.saturating_sub(40);
+        // Don't start mid-word.
+        let start = if start == 0 { 0 } else { chars[start..p].iter().position(|c| c.is_whitespace()).map(|i| start + i + 1).unwrap_or(start) };
+        // Stop at the next heading so a snippet stays inside its own section.
+        let next_heading = chars[p..].iter().position(|&c| c == HEADING_MARK).map(|i| p + i).unwrap_or(chars.len());
+        let end = (start + SNIPPET_CHARS).min(chars.len()).min(next_heading);
+        covered = end;
+        let text: String = chars[start..end].iter().map(|&c| clean(c)).collect();
+        let prefix = usize::from(start > 0);
+        let mut highlights: Vec<(usize, usize)> =
+            hits.iter().filter(|(a, b)| *a >= start && *b <= end).map(|(a, b)| (a - start + prefix, b - start + prefix)).collect();
+        highlights.dedup();
+        let trimmed = text.trim_end();
+        let suffix = if end < chars.len() { "…" } else { "" };
+        out.push(Match {
+            section: section_at(&chars, p),
+            page: has_pages.then(|| 1 + chars[..p].iter().filter(|&&c| c == PAGE_MARK).count() as u32),
+            snippet: format!("{}{trimmed}{suffix}", if prefix == 1 { "…" } else { "" }),
+            highlights,
+        });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -526,6 +620,26 @@ mod tests {
             doc("07-interview/questions/mm-config/gr.md", json!({"type":"question","question":"How does the system find the G/L account for a GR?","topic":"MM-config"}), "## Model answer\nOBYC with BSX/WRX.\n"),
             doc("06-journal/2026/2026-12-13.md", json!({"type":"journal","date":"2026-12-13"}), "Studied release strategy.\n"),
         ]
+    }
+
+    #[test]
+    fn matches_inside_word_text_carry_section_and_page() {
+        let body = "\u{1E}GR/IR clearing\nRun MR11 to clear the GR/IR account.\n\u{0C}\u{1E}Account determination\nOBYC key WRX posts the GR/IR clearing account.\n";
+        let idx = SearchIndex::from_docs(&[doc("03-study/Procurement/GRIR/GRIR.docx", json!({"type":"chapter","title":"GRIR"}), body)]);
+        let r = idx.query("wrx", &Filters::default(), 0, 10);
+        let h = &r.hits[0];
+        assert_eq!(h.section.as_deref(), Some("Account determination"));
+        assert_eq!(h.page, Some(2));
+        let (a, b) = h.highlights[0];
+        assert_eq!(h.snippet.chars().skip(a).take(b - a).collect::<String>(), "WRX");
+        assert!(!h.snippet.contains('\u{1E}') && !h.snippet.contains('\u{0C}'));
+        let r = idx.query("gr ir", &Filters::default(), 0, 10);
+        let secs: Vec<_> = r.hits[0].matches.iter().map(|m| m.section.clone().unwrap_or_default()).collect();
+        assert_eq!(secs, vec!["GR/IR clearing", "Account determination"]);
+        // Markdown headings work the same way, without pages.
+        let idx = SearchIndex::from_docs(&[doc("04-sap-notes/n.md", json!({"title":"n"}), "# Intro\ntext\n## Fix\nApply note 123\n")]);
+        let h = &idx.query("apply", &Filters::default(), 0, 5).hits[0];
+        assert_eq!((h.section.as_deref(), h.page), (Some("Fix"), None));
     }
 
     #[test]

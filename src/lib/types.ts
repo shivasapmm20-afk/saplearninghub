@@ -184,6 +184,7 @@ export type Resolution =
 
 export interface SearchFilters {
   kinds?: string[];
+  exclude_kinds?: string[];
   topic?: string;
   chapter?: string;
   tag?: string;
@@ -202,7 +203,20 @@ export interface SearchHit {
   snippet: string;
   /** [start, end) character ranges inside snippet. */
   highlights: [number, number][];
+  /** Section heading the first match sits under (Word heading or Markdown #). */
+  section?: string | null;
+  /** Approximate page of the first match (from Word's saved page breaks). */
+  page?: number | null;
+  /** Every place inside the text where the words occur. */
+  matches?: SearchMatch[];
   score: number;
+}
+
+export interface SearchMatch {
+  section: string | null;
+  page: number | null;
+  snippet: string;
+  highlights: [number, number][];
 }
 
 export interface SearchFacets {

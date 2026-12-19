@@ -2,17 +2,17 @@
 import { useEffect } from "react";
 import { day, str } from "../../lib/fm";
 import { greeting, hhmm, longDate, shortDate } from "../../lib/dates";
-import { hours, monthMinutes, pct, weightLabel, bestStreak } from "../../lib/progress";
+import { pct, weightLabel } from "../../lib/progress";
 import { moduleView, recordView, useHub } from "../../store/hub";
-import { Icon, type IconName } from "../../app/icons";
+import { Icon, WordIcon, type IconName } from "../../app/icons";
 
 import { useStats, taskDue } from "../../app/stats";
 import { Avatar, Bar, Btn, Chip, PageHead, rise, useOpener, useTab } from "../../app/ui";
 import { api } from "../../lib/api";
 
 const KPI: [IconName, string, string, string][] = [
-  ["fire", "Study streak", "#ff9500", "#ff5e3a"],
-  ["clock", "This week", "#2f80ed", "#56ccf2"],
+  ["book", "Study chapters", "#ff9500", "#ff5e3a"],
+  ["note", "SAP Notes", "#2f80ed", "#56ccf2"],
   ["flag", "Days to exam", "#8e2de2", "#c471ed"],
   ["tree", "Syllabus", "#11998e", "#38ef7d"],
   ["quiz", "Questions due", "#ff2d55", "#ff6b9a"],
@@ -21,9 +21,10 @@ const KPI: [IconName, string, string, string][] = [
 
 export function Kpis() {
   const s = useStats();
+  const data = useHub((x) => x.data);
   const vals: [string | number, string][] = [
-    [`${s.journal.streak} day${s.journal.streak === 1 ? "" : "s"}`, `best ${bestStreak(s.journal.entries)}`],
-    [hours(s.journal.weekTotal), "from journal minutes"],
+    [data.chapters.length, `in ${data.topics.length} topic${data.topics.length === 1 ? "" : "s"}`],
+    [s.notes.count, "collected so far"],
     [s.exam.daysLeft ?? "—", s.exam.date ? shortDate(s.exam.date) : "set the exam date"],
     [`${s.exam.syllabusPct}%`, `${s.exam.done} of ${s.exam.total} ticked`],
     [s.interview.due, s.interview.next ? `next quiz ${hhmm(s.interview.next.at)}` : `${s.interview.bank} in the bank`],
@@ -45,51 +46,6 @@ export function Kpis() {
   );
 }
 
-function WeekChart({ week }: { week: number[] }) {
-  const max = Math.max(60, ...week);
-  const top = Math.ceil(max / 60);
-  const today = (new Date().getDay() + 6) % 7;
-  const scale = 120 / (top * 60);
-  return (
-    <svg viewBox="0 0 420 170" width="100%" role="img" aria-label="Study hours per day this week">
-      {Array.from({ length: top + 1 }, (_, g) => (
-        <g key={g}>
-          <line x1="30" x2="410" y1={140 - g * 60 * scale} y2={140 - g * 60 * scale} stroke="var(--border)" />
-          <text x="0" y={144 - g * 60 * scale} fontSize="11" fill="var(--muted)">{g}h</text>
-        </g>
-      ))}
-      {week.map((m, i) => (
-        <g key={i}>
-          <rect className="barrise" style={{ ["--i" as string]: i }} x={46 + i * 53} y={140 - m * scale} width="30" height={Math.max(0, m * scale)} rx="6" fill={i === today ? "var(--accent)" : "color-mix(in srgb,var(--accent) 40%,transparent)"} />
-          <text x={61 + i * 53} y="162" fontSize="11" textAnchor="middle" fill="var(--muted)">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}</text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function MonthChart({ months }: { months: { label: string; minutes: number }[] }) {
-  const max = Math.max(60, ...months.map((m) => m.minutes));
-  const y = (m: number) => 140 - (m / max) * 120;
-  const pts = months.map((m, i) => `${50 + i * 70},${y(m.minutes)}`).join(" ");
-  return (
-    <svg viewBox="0 0 420 170" width="100%" role="img" aria-label="Study hours per month">
-      {[0, 0.5, 1].map((g) => (
-        <g key={g}>
-          <line x1="34" x2="410" y1={140 - g * 120} y2={140 - g * 120} stroke="var(--border)" />
-          <text x="0" y={144 - g * 120} fontSize="11" fill="var(--muted)">{Math.round((max * g) / 60)}h</text>
-        </g>
-      ))}
-      <polyline className="linedraw" fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinejoin="round" points={pts} />
-      {months.map((m, i) => (
-        <g key={i}>
-          <circle cx={50 + i * 70} cy={y(m.minutes)} r="4" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" />
-          <text x={50 + i * 70} y="162" fontSize="11" textAnchor="middle" fill="var(--muted)">{m.label}</text>
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 export function Dashboard() {
   const s = useStats();
@@ -106,24 +62,17 @@ export function Dashboard() {
     .filter((t) => taskDue(t) === s.today || day(t.fm, "start") === s.today)
     .sort((a, b) => str(a.fm, "start").localeCompare(str(b.fm, "start")));
 
-  const openJournal = async () => {
-    const c = await api.createRecord("journal_today");
-    void useHub.getState().reload("journal");
-    tab.open({ kind: "record", path: c.path, title: s.today, type: "journal" }, "tab");
-  };
-
   return (
     <>
       <PageHead crumbs={["Home", "Dashboard"]} title={`${greeting()}, ${name.split(" ")[0]}`}>
-        <Btn icon="pen" onClick={openJournal}>Today's journal</Btn>
         <Btn primary icon="plus" onClick={() => tab.open({ kind: "new-chapter" }, "tab")}>New chapter</Btn>
       </PageHead>
       <div className="g" style={{ gridTemplateColumns: "330px minmax(0,1fr)", alignItems: "start" }}>
         <div className="col" style={{ gap: 18 }}>
           <div className="card rise" style={{ padding: 0, overflow: "hidden" }}>
-            <div style={{ height: 86, background: "linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#e8a33d))" }} />
-            <div style={{ padding: "0 18px 18px", marginTop: -34 }}>
-              <Avatar name={name} size={72} style={{ border: "4px solid var(--surface)" }} />
+            <div style={{ height: 96, background: "linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#e8a33d))" }} />
+            <div style={{ padding: "0 18px 18px", marginTop: -66, textAlign: "center" }}>
+              <Avatar name={name} size={132} style={{ border: "5px solid var(--surface)", margin: "0 auto", boxShadow: "0 10px 26px -10px rgba(0,0,0,.35)" }} />
               <div style={{ fontSize: 19, fontWeight: 700, marginTop: 8 }}>{name}</div>
               <div className="muted">{str(profile, "role", "SAP MM Consultant")} · S/4HANA Sourcing & Procurement</div>
               <div className="col" style={{ gap: 8, marginTop: 14 }}>
@@ -179,16 +128,6 @@ export function Dashboard() {
         </div>
         <div className="col" style={{ gap: 18 }}>
           <Kpis />
-          <div className="g g2">
-            <div className="card rise" style={rise(6)}>
-              <div className="row" style={{ justifyContent: "space-between" }}><h3>Study hours · this week</h3><Chip>Mon to Sun</Chip></div>
-              <WeekChart week={s.journal.week} />
-            </div>
-            <div className="card rise" style={rise(7)}>
-              <div className="row" style={{ justifyContent: "space-between" }}><h3>Study hours · by month</h3><Chip>Last 6 months</Chip></div>
-              <MonthChart months={monthMinutes(s.journal.entries, 6)} />
-            </div>
-          </div>
           <div className="g" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)" }}>
             <div className="card rise" style={{ padding: 0, ...rise(8) }}>
               <div className="row" style={{ justifyContent: "space-between", padding: "16px 18px 6px" }}>
@@ -247,16 +186,17 @@ export function Dashboard() {
               {s.links.count === 0 && <div className="small muted">No links yet.</div>}
             </div>
             <div className="card rise" style={rise(12)}>
-              <h3>Journal</h3>
-              {[...data.journal].sort((a, b) => b.path.localeCompare(a.path)).filter((j) => Number(j.fm.minutes ?? 0) > 0).slice(0, 3).map((j) => (
-                <div key={j.path} className="listrow" style={{ cursor: "pointer" }} onClick={opener.click(recordView(j))}>
-                  <Icon name="pen" />
+              <h3>Recently edited chapters</h3>
+              {[...data.chapters].sort((a, b) => (b.modified ?? "").localeCompare(a.modified ?? "")).slice(0, 3).map((c) => (
+                <div key={c.path} className="listrow" style={{ cursor: "pointer" }} onClick={() => void api.openExternal(c.path)}>
+                  <WordIcon size={18} />
                   <div className="small grow" style={{ minWidth: 0 }}>
-                    <div className="trunc">{(j.body.split("\n").find((l) => l.trim() && !l.startsWith("#")) ?? "").slice(0, 80) || "Entry"}</div>
-                    <div className="tiny muted">{shortDate(day(j.fm, "date"))} · {hours(Number(j.fm.minutes ?? 0))}</div>
+                    <div className="trunc">{c.title}</div>
+                    <div className="tiny muted">{c.topic}</div>
                   </div>
                 </div>
               ))}
+              {data.chapters.length === 0 && <div className="small muted">No chapters yet.</div>}
             </div>
           </div>
         </div>
