@@ -1,4 +1,5 @@
 // App shell: side navigation (optional), top bar with real tabs, split panes.
+import { Logo } from "./Logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useHub, moduleView, viewMeta, type Tab, type View } from "../store/hub";
 import { api, chipText } from "../lib/api";
@@ -101,7 +102,7 @@ function Sidebar() {
   return (
     <aside className={`side sn ${mini ? "mini" : ""}`}>
       <div className="logo">
-        <div className="mark">SA</div>
+        <Logo size={34} />
         <span className="nl">SAP Learning Hub</span>
         <button className="sn-toggle plain" aria-label={mini ? "Expand side panel" : "Collapse side panel"} title={mini ? "Expand" : "Collapse"} onClick={toggle}><Icon name={mini ? "chev" : "back"} /></button>
       </div>

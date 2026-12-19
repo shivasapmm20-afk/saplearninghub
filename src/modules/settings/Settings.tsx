@@ -1,5 +1,6 @@
 // Settings (spec 7): appearance, profile, lock screen, sync panel, GitHub,
 // interview prep, about & updates. Everything but secrets lives in _settings/.
+import { Logo } from "../../app/Logo";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, inTauri } from "../../lib/api";
 import { hhmm, relative } from "../../lib/dates";
@@ -524,7 +525,7 @@ function About() {
     <>
       <Card title="SAP Learning Hub">
         <div className="row" style={{ gap: 14 }}>
-          <div className="logo"><div className="mark" style={{ width: 48, height: 48, fontSize: 18 }}>MM</div></div>
+          <div className="logo"><Logo size={48} /></div>
           <div className="grow"><div style={{ fontWeight: 700, fontSize: 17 }}>Version {ver}</div><div className="small muted">Updates are signed and installed from GitHub Releases.</div></div>
           {state === "available" ? (
             <Btn primary icon="download" onClick={install}>Update now to {info?.version}</Btn>

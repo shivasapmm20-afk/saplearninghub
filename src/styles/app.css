@@ -414,3 +414,5 @@ table.t.dense td .trunc{max-width:100%}
 .side.sn .prof:hover,.side.sn .sn-toggle:hover{background:var(--surface2)}
 .side.sn.mini{position:relative;z-index:40;overflow:visible}
 .side.sn:not(.mini){width:262px}.side.sn .logo{gap:10px}
+.app-logo{display:block;flex:none;border-radius:22%;filter:drop-shadow(0 2px 4px rgba(10,60,160,.25))}
+.menubar .mb-mark .app-logo{filter:none;border-radius:4px}

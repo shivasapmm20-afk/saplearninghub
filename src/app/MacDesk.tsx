@@ -3,6 +3,7 @@
 // open tab as a movable, resizable window with close / minimise / zoom buttons.
 // Windows open from their dock icon, minimise back into it and close with a
 // short scale-out. Tabs in the store stay the source of truth: one tab = one window.
+import { Logo } from "./Logo";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPE } from "react";
 import { api } from "../lib/api";
 import { str } from "../lib/fm";
@@ -353,7 +354,7 @@ export function MacDesk() {
           { label: "Profile…", icon: "user", run: () => open(moduleView("settings", "profile"), "tab") },
           { divider: true },
           { label: "Lock", icon: "lock", kbd: "Ctrl+L", run: () => void lock() },
-        ], "SAP Learning Hub")}>SA</button>
+        ], "SAP Learning Hub")}><Logo size={16} /></button>
         <b className="mb-app">{appName}</b>
         {menus.map(([t, items]) => <button key={t} className="mb-item" onClick={menu(items, t)}>{t}</button>)}
         <span className="grow" />
