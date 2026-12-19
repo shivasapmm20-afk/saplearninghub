@@ -110,7 +110,7 @@ export interface ChapterSummary {
 
 export type RecordKind =
   | "sap_note" | "link" | "journal_today" | "task" | "question"
-  | "goal" | "exam" | "book" | "book_category";
+  | "goal" | "exam" | "syllabus_area" | "book" | "book_category";
 
 export interface Duplicate {
   path: string;

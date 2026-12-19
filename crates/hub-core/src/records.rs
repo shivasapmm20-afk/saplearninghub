@@ -157,6 +157,26 @@ pub fn create_exam(v: &Vault, code: &str, name: &str, passing_score: u32) -> Res
     create(v, "exam", &format!("{dir}/exam.md"), &vars)
 }
 
+/// New syllabus area file in an exam's `syllabus/` folder (spec 9.4). The file
+/// name starts with the order number so the folder lists in the same order.
+pub fn create_syllabus_area(v: &Vault, exam_dir: &str, exam_code: &str, area: &str, weight_pct: &str, order: u32) -> Result<Created> {
+    let exam_dir = exam_dir.trim_end_matches('/');
+    if !exam_dir.starts_with("02-exams/") || exam_dir.contains("..") || !v.exists(exam_dir) {
+        return Err(HubError::Invalid("Pick the exam this syllabus belongs to".into()));
+    }
+    if area.trim().is_empty() {
+        return Err(HubError::Invalid("Give the area a name".into()));
+    }
+    let stem = format!("{order:02}-{}", slugify(area));
+    let rel = free_slug_path(v, &format!("{exam_dir}/syllabus"), &stem)?;
+    let mut vars = Vars::new();
+    vars.text("exam", exam_code.trim())
+        .text("title", area.trim())
+        .text("weight_pct", weight_pct.trim())
+        .raw("order", &order.to_string());
+    create(v, "syllabus", &rel, &vars)
+}
+
 /// Book card in a classified folder (`category` like `procurement/inventory-management`).
 pub fn create_book(v: &Vault, title: &str, category: &str) -> Result<Created> {
     let cat: Vec<String> = category.split('/').filter(|s| !s.trim().is_empty()).map(slugify).collect();
@@ -193,6 +213,23 @@ mod tests {
         let v = Vault::new(d.path());
         crate::seed::ensure_structure(&v).unwrap();
         (d, v)
+    }
+
+    #[test]
+    fn syllabus_areas_go_in_the_exam_folder() {
+        let (_d, v) = setup();
+        let e = create_exam(&v, "C_TS450", "S/4HANA Sourcing", 70).unwrap();
+        let a = create_syllabus_area(&v, &e.dir, "C_TS450", "Inventory Management", "11-20", 3).unwrap();
+        assert_eq!(a.path, "02-exams/c-ts450/syllabus/03-inventory-management.md");
+        let d = v.read(&a.path).unwrap();
+        assert_eq!(d.frontmatter["area"], "Inventory Management");
+        assert_eq!(d.frontmatter["exam"], "C_TS450");
+        assert_eq!(d.frontmatter["weight_pct"], "11-20");
+        assert_eq!(d.frontmatter["order"], 3);
+        let b = create_syllabus_area(&v, &e.dir, "C_TS450", "Inventory Management", "", 3).unwrap();
+        assert_ne!(a.path, b.path);
+        assert!(create_syllabus_area(&v, "02-exams/nope", "X", "A", "", 1).is_err());
+        assert!(create_syllabus_area(&v, "../x", "X", "A", "", 1).is_err());
     }
 
     #[test]

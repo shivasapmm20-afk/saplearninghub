@@ -540,6 +540,14 @@ pub fn create_record(
             &a("name"),
             a("passing_score").parse().unwrap_or(76),
         )?,
+        "syllabus_area" => records::create_syllabus_area(
+            v,
+            &a("exam_dir"),
+            &a("exam"),
+            &a("area"),
+            &a("weight_pct"),
+            a("order").parse().unwrap_or(1),
+        )?,
         "book" => records::create_book(v, &a("title"), &a("category"))?,
         "book_category" => {
             let dir = records::create_book_category(v, &a("category"))?;

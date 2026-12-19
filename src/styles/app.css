@@ -319,3 +319,8 @@ table.t.dense td .trunc{max-width:100%}
 .mac-links .txt:hover{text-decoration:underline}
 @media (max-height:780px){.ios-pin .avatar{width:56px;height:56px}}
 @media (prefers-reduced-motion:reduce){.lock.ios section,.lock.ios .wp{transition:none}.ios-swipe{animation:none}}
+/* syllabus: row menus show on hover, "Add area" row */
+.tree .node .rowmore{opacity:0;transition:opacity .15s;flex:none}
+.tree .node:hover .rowmore,.tree .node:focus-within .rowmore,.tree .node .rowmore:focus-visible{opacity:1}
+.tree .node.addrow{width:100%;border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer;margin-top:6px;font:inherit}
+.tree .node.addrow:hover{color:var(--acc);border-color:var(--acc)}

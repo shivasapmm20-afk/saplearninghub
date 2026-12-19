@@ -237,13 +237,17 @@ export function Loading() {
 
 export function Modal({ title, children, onClose, width = 480, footer }: { title: ReactNode; children: ReactNode; onClose: () => void; width?: number; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // focus the first field once when the dialog opens (not on every re-render,
+  // which would pull the cursor back to the first field while typing)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", k);
     const first = ref.current?.querySelector<HTMLElement>("input, textarea, select, button.primary");
     first?.focus();
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, []);
   return (
     <div className="overlay modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" style={{ width }} ref={ref} role="dialog" aria-modal="true">

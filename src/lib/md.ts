@@ -142,3 +142,72 @@ export function addObjective(body: string, text: string): string {
   else lines.push(`- [ ] ${clean}`);
   return `${lines.join("\n")}\n`;
 }
+
+// ---- syllabus editing: every change works on the raw lines so anything else
+// in the file (notes, headings, unknown tags) is left exactly as it was.
+
+function indentAt(l: string): number {
+  return (/^(\s*)/.exec(l)?.[1] ?? "").replace(/\t/g, "    ").length;
+}
+
+/** Index just past an objective's last child line. */
+function subtreeEnd(lines: string[], line: number): number {
+  const ind = indentAt(lines[line]);
+  let j = line + 1;
+  while (j < lines.length && lines[j].trim() !== "" && indentAt(lines[j]) > ind) j++;
+  return j;
+}
+
+/** Change an objective's text; its tick, star rating and chapter links stay. */
+export function editObjective(body: string, line: number, text: string): string {
+  const lines = body.split("\n");
+  const m = CHECK.exec(lines[line] ?? "");
+  if (!m) return body;
+  const clean = text.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return body;
+  const rest = m[3];
+  const conf = /#confidence\/[1-5]/.exec(rest)?.[0];
+  const links = /\[\[/.test(clean) ? [] : [...rest.matchAll(/\[\[[^\]]+\]\]/g)].map((x) => x[0]);
+  lines[line] = `${m[1]}- [${m[2]}] ${[clean, conf, ...links].filter(Boolean).join("  ")}`;
+  return lines.join("\n");
+}
+
+/** Remove an objective together with its sub-objectives. */
+export function deleteObjective(body: string, line: number): string {
+  const lines = body.split("\n");
+  if (!CHECK.test(lines[line] ?? "")) return body;
+  lines.splice(line, subtreeEnd(lines, line) - line);
+  return lines.join("\n");
+}
+
+/** Add a sub-objective as the last child of an objective. */
+export function addChildObjective(body: string, line: number, text: string): string {
+  const lines = body.split("\n");
+  const m = CHECK.exec(lines[line] ?? "");
+  const clean = text.replace(/\n/g, " ").trim();
+  if (!m || !clean) return body;
+  lines.splice(subtreeEnd(lines, line), 0, `${m[1]}    - [ ] ${clean}`);
+  return lines.join("\n");
+}
+
+/** Move an objective (with its children) above or below its neighbour at the same level. */
+export function moveObjective(body: string, line: number, dir: -1 | 1): string {
+  const lines = body.split("\n");
+  if (!CHECK.test(lines[line] ?? "")) return body;
+  const ind = indentAt(lines[line]);
+  const end = subtreeEnd(lines, line);
+  if (dir === 1) {
+    const n = lines[end];
+    if (n === undefined || !CHECK.test(n) || indentAt(n) !== ind) return body;
+    const nEnd = subtreeEnd(lines, end);
+    const moved = [...lines.slice(end, nEnd), ...lines.slice(line, end)];
+    lines.splice(line, nEnd - line, ...moved);
+    return lines.join("\n");
+  }
+  let p = line - 1;
+  while (p >= 0 && lines[p].trim() !== "" && indentAt(lines[p]) > ind) p--;
+  if (p < 0 || !CHECK.test(lines[p]) || indentAt(lines[p]) !== ind) return body;
+  const moved = [...lines.slice(line, end), ...lines.slice(p, line)];
+  lines.splice(p, end - p, ...moved);
+  return lines.join("\n");
+}
