@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="100 100 824 824">
+<defs>
+  <filter id="p-soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0a3a8a" flood-opacity=".28"/></filter>
+  <clipPath id="p-sq"><rect x="100" y="100" width="824" height="824" rx="190"/></clipPath>
+  <linearGradient id="p-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f6f9ff"/><stop offset="1" stop-color="#e3eeff"/></linearGradient>
+  <linearGradient id="p-gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="p-head" x1="0.1" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#0a6cff"/><stop offset=".55" stop-color="#1e9bff"/><stop offset="1" stop-color="#4fd0ff"/></linearGradient>
+  <linearGradient id="p-crest" x1="0" y1="0" x2="1" y2=".5"><stop offset="0" stop-color="#0051d6"/><stop offset="1" stop-color="#1f8fff"/></linearGradient>
+  <linearGradient id="p-chest" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#4a5cff"/><stop offset="1" stop-color="#a24bff"/></linearGradient>
+  <radialGradient id="p-face" cx=".42" cy=".3" r=".8"><stop offset="0" stop-color="#d8fbff"/><stop offset=".55" stop-color="#8be6ff"/><stop offset="1" stop-color="#43c6ff"/></radialGradient>
+  <radialGradient id="p-iris" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#27508f"/><stop offset="1" stop-color="#06122b"/></radialGradient>
+  <linearGradient id="p-beak" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#6a7c95"/><stop offset=".5" stop-color="#3b4a60"/><stop offset="1" stop-color="#151d2b"/></linearGradient>
+  <linearGradient id="p-shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#002a80" stop-opacity="0"/><stop offset="1" stop-color="#002a80" stop-opacity=".22"/></linearGradient>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="190" fill="url(#p-bg)"/>
+<g clip-path="url(#p-sq)">
+  <g filter="url(#p-soft)">
+    <path d="M470 348 C400 292 312 290 232 332 C312 340 356 366 382 408 C326 406 282 428 246 474 C316 460 352 468 372 494 C336 504 312 524 298 556 L420 470 Z" fill="url(#p-crest)"/>
+    <path id="p-h" d="M298 530 C298 400 410 318 545 318 C650 318 722 374 748 440 L748 660 C718 712 702 772 710 846 C560 834 424 786 352 690 C316 642 298 590 298 530 Z" fill="url(#p-head)"/>
+    <clipPath id="p-hc"><use href="#p-h"/></clipPath>
+    <g clip-path="url(#p-hc)">
+      <path d="M346 690 C470 760 625 742 748 650 L770 880 L290 880 Z" fill="url(#p-chest)"/>
+      <rect x="290" y="300" width="480" height="580" fill="url(#p-shade)"/>
+      <path d="M360 430 C400 370 470 338 545 336" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="12" stroke-linecap="round"/>
+    </g>
+    <ellipse cx="588" cy="508" rx="112" ry="124" fill="url(#p-face)"/>
+    <circle cx="590" cy="502" r="66" fill="#fff"/>
+    <circle cx="596" cy="504" r="47" fill="url(#p-iris)"/>
+    <circle cx="580" cy="486" r="15" fill="#fff"/>
+    <circle cx="610" cy="520" r="6" fill="#fff" opacity=".85"/>
+    <path d="M668 418 C710 388 772 382 816 406 C878 442 898 534 878 626 C867 678 846 718 818 750 C823 698 812 656 780 640 C750 630 724 636 708 652 C682 606 664 524 668 418 Z" fill="url(#p-beak)"/>
+    <path d="M708 650 C750 632 796 646 802 688 C782 730 740 746 708 730 C700 700 700 668 708 650 Z" fill="#141b28"/>
+    <path d="M704 420 C766 406 828 442 852 516" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="11" stroke-linecap="round"/>
+  </g>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#p-gloss)"/>
+</g>
+<rect x="101.5" y="101.5" width="821" height="821" rx="188.5" fill="none" stroke="#9db8e6" stroke-opacity=".35" stroke-width="3"/>
+</svg>
