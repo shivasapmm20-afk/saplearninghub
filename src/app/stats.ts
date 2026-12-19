@@ -114,7 +114,8 @@ export function computeStats(data: HubData, settings: Settings, now = new Date()
 
   // journal
   const entries = journalEntries(data.journal);
-  const st = streak(entries, now);
+  // a day counts for the streak when it has minutes or at least one topic logged
+  const st = streak(data.journal.map((j, i) => ({ ...entries[i], minutes: Math.max(entries[i].minutes, Array.isArray(j.fm.studied) && j.fm.studied.length ? 1 : 0) })), now);
   const week = weekMinutes(entries, now);
   const weekTotal = week.reduce((a, b) => a + b, 0);
   const todayEntry = data.journal.find((j) => (day(j.fm, "date") || "") === today);

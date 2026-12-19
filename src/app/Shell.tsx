@@ -5,7 +5,8 @@ import { api, chipText } from "../lib/api";
 import { hhmm } from "../lib/dates";
 import { str } from "../lib/fm";
 import { Icon, type IconName } from "./icons";
-import { MODULE, NAV, recordModule } from "./modules";
+import { MODULE, NAV, recordModule, type ModuleId } from "./modules";
+import { useStats } from "./stats";
 
 import { TabView } from "./TabView";
 import { Avatar, IconBtn, openItems } from "./ui";
@@ -61,6 +62,8 @@ function Bell() {
   );
 }
 
+const SIDE_KEY = "hub.side.collapsed";
+
 function Sidebar() {
   const tabs = useHub((s) => s.tabs);
   const active = useHub((s) => s.active);
@@ -68,40 +71,54 @@ function Sidebar() {
   const showMenu = useHub((s) => s.showMenu);
   const lock = useHub((s) => s.lock);
   const profile = useHub((s) => s.settings.profile);
+  const stats = useStats();
+  const [mini, setMini] = useState(() => localStorage.getItem(SIDE_KEY) === "1");
+  const toggle = () => setMini((m) => { localStorage.setItem(SIDE_KEY, m ? "0" : "1"); return !m; });
   const cur = tabs.find((t) => t.id === active)?.view;
-  const curModule = cur?.kind === "module" ? (cur.module === "goals" ? "exams" : cur.module) : cur?.kind === "topic" || cur?.kind === "chapter" || cur?.kind === "new-chapter" ? "study" : cur?.kind === "record" ? recordModule(cur.type) : null;
+  const curModule = cur?.kind === "module" ? (cur.module === "goals" || cur.module === "syllabus" ? "exams" : cur.module) : cur?.kind === "topic" || cur?.kind === "chapter" || cur?.kind === "new-chapter" ? "study" : cur?.kind === "record" ? recordModule(cur.type) : null;
   const name = str(profile, "display_name", "Shiva Arul");
+  // red count badges, like a mail client: things that need you today
+  const badge: Partial<Record<string, number>> = { tasks: stats.tasks.dueToday, interview: stats.interview.due };
+  const item = (id: ModuleId | "lock", label: string, icon: IconName, run?: () => void) => {
+    const v = moduleView(id === "lock" ? "settings" : id);
+    const n = badge[id] ?? 0;
+    return (
+      <button
+        key={id}
+        className={`nav ${curModule === id ? "on" : ""}`}
+        data-tip={label}
+        aria-label={mini ? label : undefined}
+        onClick={(e) => (run ? run() : open(v, e.ctrlKey || e.metaKey ? "split" : "tab"))}
+        onAuxClick={(e) => !run && e.button === 1 && open(v, "background")}
+        onContextMenu={(e) => { if (run) return; e.preventDefault(); showMenu(e.clientX, e.clientY, openItems(v, (x) => open(x, "tab")), label); }}
+      >
+        <span className="ni"><Icon name={icon} />{n > 0 && mini && <i className="ndot" />}</span>
+        <span className="nl">{label}</span>
+        {n > 0 && <span className="nbadge">{n > 99 ? "99+" : n}</span>}
+      </button>
+    );
+  };
   return (
-    <aside className="side">
-      <div className="logo"><div className="mark">MM</div>SAP Learning Hub</div>
-      {NAV.map((n) => {
-        const v = moduleView(n.id);
-        return (
-          <button
-            key={n.id}
-            className={`nav ${curModule === n.id ? "on" : ""}`}
-            onClick={(e) => open(v, e.ctrlKey || e.metaKey ? "split" : "tab")}
-            onAuxClick={(e) => e.button === 1 && open(v, "background")}
-            onContextMenu={(e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, openItems(v, (x) => open(x, "tab")), n.label); }}
-          >
-            <Icon name={MODULE[n.id].icon} />
-            {n.label}
-          </button>
-        );
-      })}
+    <aside className={`side sn ${mini ? "mini" : ""}`}>
+      <div className="logo">
+        <div className="mark">SA</div>
+        <span className="nl">SAP Learning Hub</span>
+        <button className="sn-toggle plain" aria-label={mini ? "Expand side panel" : "Collapse side panel"} title={mini ? "Expand" : "Collapse"} onClick={toggle}><Icon name={mini ? "chev" : "back"} /></button>
+      </div>
+      <div className="sn-list">{NAV.map((n) => item(n.id, n.label, MODULE[n.id].icon))}</div>
       <div className="foot">
-        <SyncChip />
-        <div className="row" style={{ gap: 4 }}>
-          <button className="nav" style={{ width: "auto" }} onClick={() => void lock()}><Icon name="lock" />Lock</button>
-          <button className={`nav ${curModule === "settings" ? "on" : ""}`} style={{ width: "auto" }} onClick={() => open(moduleView("settings"), "tab")}><Icon name="gear" />Settings</button>
+        <div className="sn-list">
+          {item("settings", "Settings", "gear")}
+          {item("lock", "Lock", "lock", () => void lock())}
         </div>
-        <div className="prof">
+        {!mini && <SyncChip />}
+        <button className="prof plain" data-tip={name} onClick={() => open(moduleView("settings", "profile"), "tab")} title="Profile">
           <Avatar name={name} />
-          <div className="grow" style={{ minWidth: 0 }}>
+          <div className="grow nl" style={{ minWidth: 0, textAlign: "left" }}>
             <div style={{ fontWeight: 600 }} className="trunc">{name}</div>
             <div className="tiny muted trunc">{str(profile, "role", "SAP MM Consultant")}</div>
           </div>
-        </div>
+        </button>
       </div>
     </aside>
   );

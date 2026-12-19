@@ -8,6 +8,7 @@ import { DOW, ymd } from "../lib/dates";
 import { FirstRun } from "./FirstRun";
 import { LockScreen } from "./LockScreen";
 import { Start } from "./Start";
+import { MacDesk } from "./MacDesk";
 import { newForView, Shell, useSyncNow } from "./Shell";
 import { QuickSearch } from "./QuickSearch";
 import { ContextMenu, Toasts } from "./Overlays";
@@ -38,7 +39,9 @@ function useTheme() {
 
 function Unlocked() {
   const s = useHub();
-  const metro = String(s.settings.appearance.home_layout ?? "metro") !== "sidenav";
+  const layout = String(s.settings.appearance.home_layout ?? "metro");
+  const mac = layout === "mac";
+  const metro = layout === "metro";
   const [showStart, setShowStart] = useState(() => metro && useHub.getState().tabs.length === 0);
   const [leaving, setLeaving] = useState(false);
   const syncNow = useSyncNow();
@@ -89,9 +92,9 @@ function Unlocked() {
 
   // side-nav layout lands on the dashboard (spec 6.2 B)
   useEffect(() => {
-    if (!metro && useHub.getState().tabs.length === 0) useHub.getState().open(moduleView("dashboard"), "tab");
+    if (layout === "sidenav" && useHub.getState().tabs.length === 0) useHub.getState().open(moduleView("dashboard"), "tab");
     if (!metro) setShowStart(false);
-  }, [metro]);
+  }, [metro, layout]);
 
   // metro: closing the last tab returns to Start
   useEffect(() => {
@@ -190,6 +193,18 @@ function Unlocked() {
       clearTimeout(first);
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.ui = mac ? "mac" : "";
+  }, [mac]);
+
+  if (mac)
+    return (
+      <>
+        <MacDesk />
+        {s.quickSearch && <QuickSearch onOpen={() => undefined} />}
+      </>
+    );
 
   return (
     <>

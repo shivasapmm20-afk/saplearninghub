@@ -187,7 +187,10 @@ export function tilesFrom(launchpad: Frontmatter): TileConf[] {
   const tiles = raw
     .map((t) => t as Record<string, unknown>)
     .filter((t) => isModuleId(t.module))
-    .map((t) => ({ module: t.module as ModuleId, size: (["small", "medium", "wide"].includes(String(t.size)) ? t.size : "medium") as TileConf["size"], color: typeof t.color === "string" ? t.color : undefined }));
+    .map((t) => ({ module: t.module as ModuleId, size: (["small", "medium", "wide"].includes(String(t.size)) ? t.size : "medium") as TileConf["size"], color: typeof t.color === "string" ? t.color : undefined }))
+    // Syllabus and Goals now live inside the Exam module: old layouts show one Exam tile
+    .map((t) => (t.module === "syllabus" || t.module === "goals" ? { ...t, module: "exams" as ModuleId } : t))
+    .filter((t, i, all) => all.findIndex((x) => x.module === t.module) === i);
   return tiles.length ? tiles : DEFAULT_TILES;
 }
 

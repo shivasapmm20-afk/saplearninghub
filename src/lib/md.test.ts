@@ -1,4 +1,5 @@
 import { addObjective, joinSections, leaves, parseObjectives, plain, sectionText, setConfidence, setSection, splitSections, toggleObjective } from "./md";
+import { addChildObjective, deleteObjective, editObjective, moveObjective } from "./md";
 
 const NOTE = "## Purpose\nExplains PP.\n\n## Problem it solves\n\n## My notes\nClient A.\n";
 
@@ -46,5 +47,26 @@ describe("syllabus objectives", () => {
   it("adds an objective in place of the template's empty box", () => {
     expect(addObjective("- [ ] \n", "Maintain source list (ME01)")).toBe("- [ ] Maintain source list (ME01)\n");
     expect(addObjective("- [x] A\n", "B")).toBe("- [x] A\n- [ ] B\n");
+  });
+});
+
+describe("syllabus editing", () => {
+  const body = "- [x] A  #confidence/4  [[Chap A]]\n    - [ ] A1\n    - [ ] A2\n- [ ] B\n- [ ] C\n";
+  it("edits text and keeps tick, stars and links", () => {
+    expect(editObjective(body, 0, "A renamed").split("\n")[0]).toBe("- [x] A renamed  #confidence/4  [[Chap A]]");
+  });
+  it("deletes an objective with its children", () => {
+    expect(deleteObjective(body, 0)).toBe("- [ ] B\n- [ ] C\n");
+  });
+  it("adds a sub-objective at the end of the children", () => {
+    expect(addChildObjective(body, 0, "A3").split("\n")[3]).toBe("    - [ ] A3");
+    expect(addChildObjective(body, 3, "B1").split("\n")[4]).toBe("    - [ ] B1");
+  });
+  it("moves whole subtrees among siblings", () => {
+    expect(moveObjective(body, 0, 1)).toBe("- [ ] B\n- [x] A  #confidence/4  [[Chap A]]\n    - [ ] A1\n    - [ ] A2\n- [ ] C\n");
+    expect(moveObjective(body, 3, -1)).toBe("- [ ] B\n- [x] A  #confidence/4  [[Chap A]]\n    - [ ] A1\n    - [ ] A2\n- [ ] C\n");
+    expect(moveObjective(body, 2, -1)).toBe("- [x] A  #confidence/4  [[Chap A]]\n    - [ ] A2\n    - [ ] A1\n- [ ] B\n- [ ] C\n");
+    expect(moveObjective(body, 0, -1)).toBe(body);
+    expect(moveObjective(body, 4, 1)).toBe(body);
   });
 });

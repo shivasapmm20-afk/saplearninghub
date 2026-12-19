@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./styles/proto.css";
 import "./styles/app.css";
+import "./styles/mac.css";
 import { inTauri, setTransport } from "./lib/api";
 
 async function boot() {

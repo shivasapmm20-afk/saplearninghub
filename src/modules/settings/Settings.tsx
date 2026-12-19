@@ -44,7 +44,7 @@ function Appearance() {
     <>
       <Card title="Home layout">
         <div className="small muted" style={{ margin: "-6px 0 12px" }}>Switches instantly. Open tabs stay open.</div>
-        <div className="g g2" style={{ maxWidth: 640 }}>
+        <div className="g g3" style={{ maxWidth: 900 }}>
           <button className={`opt ${layout === "metro" ? "on" : ""}`} onClick={() => set("home_layout", "metro")}>
             <div className="minimetro">{["#00aba9", "#00aba9", "#7b2fd0", "#f09609", "#339933", "#e3008c", "#00aba9", "#00aba9", "#7b2fd0", "#f09609", "#339933", "#e3008c", "#1ba1e2", "#1ba1e2", "#d24726", "#8cbf26", "#a05000", "#2d89ef"].map((c, i) => <i key={i} style={{ background: c }} />)}</div>
             <div className="row"><b className="grow">Metro tiles</b>{layout === "metro" && <Chip tone="acc">On</Chip>}</div>
@@ -54,6 +54,11 @@ function Appearance() {
             <div className="minisn"><div>{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div><div>{Array.from({ length: 4 }, (_, i) => <i key={i} />)}</div></div>
             <div className="row"><b className="grow">Side navigation</b>{layout === "sidenav" && <Chip tone="acc">On</Chip>}</div>
             <div className="tiny muted">Sidebar + dashboard landing page</div>
+          </button>
+          <button className={`opt ${layout === "mac" ? "on" : ""}`} onClick={() => set("home_layout", "mac")}>
+            <div className="minimac"><span className="mm-bar" /><span className="mm-win" /><span className="mm-dock">{["#00aba9", "#7b2fd0", "#f09609", "#339933", "#e3008c", "#1ba1e2", "#d24726"].map((c) => <i key={c} style={{ background: c }} />)}</span></div>
+            <div className="row"><b className="grow">Mac mode</b>{layout === "mac" && <Chip tone="acc">On</Chip>}</div>
+            <div className="tiny muted">Menu bar, dock, Launchpad and app windows, like a MacBook</div>
           </button>
         </div>
       </Card>

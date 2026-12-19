@@ -319,3 +319,98 @@ table.t.dense td .trunc{max-width:100%}
 .mac-links .txt:hover{text-decoration:underline}
 @media (max-height:780px){.ios-pin .avatar{width:56px;height:56px}}
 @media (prefers-reduced-motion:reduce){.lock.ios section,.lock.ios .wp{transition:none}.ios-swipe{animation:none}}
+/* syllabus: row menus show on hover, "Add area" row */
+.tree .node .rowmore{opacity:0;transition:opacity .15s;flex:none}
+.tree .node:hover .rowmore,.tree .node:focus-within .rowmore,.tree .node .rowmore:focus-visible{opacity:1}
+.tree .node.addrow{width:100%;border:1px dashed var(--border);background:transparent;color:var(--muted);cursor:pointer;margin-top:6px;font:inherit}
+.tree .node.addrow:hover{color:var(--acc);border-color:var(--acc)}
+/* simple tasks calendar */
+.mcell.picked{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.mcell .madd{margin-left:auto;opacity:0;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--accent);transition:opacity .15s}
+.mcell .madd svg.i{width:14px;height:14px}
+.mcell:hover .madd,.mcell:focus-within .madd,.mcell.picked .madd{opacity:1}
+.mcell .madd:hover{background:var(--surface2)}
+.mev{cursor:pointer}
+.mev.done{opacity:.55;text-decoration:line-through}
+.tline{display:flex;align-items:center;gap:10px;padding:7px 4px;border-radius:8px}
+.tline:hover{background:var(--surface2)}
+.tline .tl-title{flex:1;min-width:0;text-align:left;font:inherit;font-size:13px;color:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;padding:0}
+.tline.done .tl-title{text-decoration:line-through;opacity:.6}
+/* journal learning log */
+.jlog td{vertical-align:middle}
+.chip .chip-x{display:inline-grid;place-items:center;width:16px;height:16px;margin:0 -4px 0 0;border-radius:50%;color:inherit;opacity:.6;font-size:14px;line-height:1;padding:0}
+.chip .chip-x:hover{opacity:1;background:rgba(0,0,0,.08)}
+.chip .chip-x svg.i{width:11px;height:11px}
+.examhub-switch{display:flex;justify-content:flex-start;margin:0 0 10px}
+/* ---- colourful screens (0.1.7): gradient tiles, coloured areas, vivid chips */
+.gtiles{display:grid;gap:14px;margin-bottom:18px}
+.gtile{position:relative;overflow:hidden;border-radius:18px;padding:16px 18px;color:#fff;min-height:112px;box-shadow:0 10px 28px -12px rgba(0,0,0,.35);transition:transform .25s var(--spring),box-shadow .25s}
+.gtile:hover{transform:translateY(-2px);box-shadow:0 16px 34px -12px rgba(0,0,0,.4)}
+.gtile::before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.32),rgba(255,255,255,0) 48%);pointer-events:none}
+.gtile .gt-l{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;opacity:.95;position:relative}
+.gtile .gt-l svg.i{width:16px;height:16px}
+.gtile .gt-v{font-size:34px;font-weight:700;letter-spacing:-.02em;margin-top:6px;position:relative;font-variant-numeric:tabular-nums}
+.gtile .gt-s{font-size:12px;opacity:.9;position:relative}
+.gtile svg.gt-bg{position:absolute;right:-12px;bottom:-14px;width:96px;height:96px;opacity:.16;stroke-width:1.4}
+/* syllabus areas get their own colour */
+.tree .node.area{border-left:4px solid var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 7%,transparent);margin:4px 0}
+.tree .node.area:hover{background:color-mix(in srgb,var(--c,var(--accent)) 13%,transparent)}
+.tree .node.area .anum{display:inline-grid;place-items:center;min-width:26px;height:22px;border-radius:7px;background:var(--c);color:#fff;font-size:11px;font-weight:700}
+.tree .node.area .bar i{background:var(--c) !important}
+.tree .kids .kids{border-left-color:color-mix(in srgb,var(--c,var(--accent)) 45%,transparent)}
+.tree .cb.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
+.examhead{border-radius:18px;padding:18px 20px;color:#fff;margin-bottom:16px;position:relative;overflow:hidden}
+/* tasks calendar */
+.mcell.today .mday{background:linear-gradient(135deg,#e3008c,#7b2fd0);color:#fff;border-radius:999px;padding:1px 7px}
+.mcell.wkend{background:color-mix(in srgb,#1ba1e2 5%,var(--surface))}
+.mev{background-image:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,0))}
+.sidehead{margin:-16px -18px 10px;padding:12px 18px;border-radius:16px 16px 0 0;color:#fff;display:flex;align-items:center;justify-content:space-between}
+.sidehead h3{color:#fff;margin:0}
+.sidehead .btn{background:rgba(255,255,255,.22);color:#fff;border:0}
+.tline .cb.on{background:#339933;border-color:#339933;color:#fff}
+/* journal */
+.jchip{color:#fff !important;border:0 !important;background:var(--c) !important}
+.jchip .chip-x{color:#fff}
+.jlog tr.today td{background:color-mix(in srgb,#00aba9 8%,transparent)}
+.jlog .jdate{display:flex;align-items:center;gap:8px}
+.jlog .jdate i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sidehead .chip{background:rgba(255,255,255,.25) !important;color:#fff !important}
+.jchip .chip-x{background:rgba(255,255,255,.25) !important;color:#fff !important;font-weight:700;border:0 !important;box-shadow:none !important;opacity:.9}
+/* ---- side panel (0.1.7): clean white panel, blue active pill, count badges,
+   collapses to an icon rail with tooltips */
+.side.sn{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-right:1px solid var(--border);width:248px;padding:20px 14px 14px;gap:2px;transition:width .3s var(--ease),padding .3s var(--ease);overflow-x:hidden}
+.side.sn .logo{display:flex;align-items:center;gap:12px;padding:2px 6px 18px;font-size:17px;font-weight:700;white-space:nowrap}
+.side.sn .logo .mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#1a73e8,#0a4fc2);color:#fff;font-size:13px;font-weight:800;box-shadow:0 6px 14px -6px #1a73e8}
+.side.sn .sn-toggle{margin-left:auto;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--muted);flex:none}
+.side.sn .sn-toggle:hover{background:var(--surface2);color:var(--text)}
+.side.sn .sn-list{display:flex;flex-direction:column;gap:4px}
+.side.sn .nav{position:relative;display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:10px;font-size:14px;font-weight:500;color:color-mix(in srgb,var(--text) 78%,transparent);white-space:nowrap;transition:background .2s,color .2s}
+.side.sn .nav svg.i{color:color-mix(in srgb,var(--text) 55%,transparent);width:19px;height:19px;transition:color .2s}
+.side.sn .nav:hover{background:var(--surface2);color:var(--text)}
+.side.sn .nav.on{background:color-mix(in srgb,#1a73e8 11%,transparent);color:#1a73e8;font-weight:600}
+.side.sn .nav.on svg.i{color:#1a73e8}
+.side.sn .ni{position:relative;display:grid;place-items:center;flex:none}
+.side.sn .ndot{position:absolute;top:-2px;right:-3px;width:7px;height:7px;border-radius:50%;background:#f0483e;box-shadow:0 0 0 2px var(--surface)}
+.side.sn .nl{overflow:hidden;text-overflow:ellipsis}
+.side.sn .nbadge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f0483e;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.side.sn .foot{gap:10px;padding-top:12px;border-top:1px solid var(--border);margin-top:auto}
+.side.sn .prof{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;width:100%;color:inherit;font:inherit}
+.side.sn .prof:hover{background:var(--surface2)}
+/* collapsed rail */
+.side.sn.mini{width:72px;padding:20px 10px 14px}
+.side.sn.mini .nl,.side.sn.mini .nbadge{display:none}
+.side.sn.mini .logo{flex-direction:column;gap:10px;padding:2px 0 14px}
+.side.sn.mini .logo .mark{margin:0 auto}
+.side.sn.mini .sn-toggle{margin:0 auto}
+.side.sn.mini .nav{justify-content:center;padding:11px 0}
+.side.sn.mini .prof{justify-content:center;padding:6px 0}
+.side.sn.mini{overflow:visible}
+.side.sn.mini [data-tip]:hover::after{content:attr(data-tip);position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);background:#1f2937;color:#fff;font-size:12px;font-weight:500;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:50;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.side.sn.mini .prof{position:relative}
+[data-theme="dark"] .side.sn .nav.on,.dark .side.sn .nav.on{color:#6ea8ff}
+.side.sn .logo{font-size:15px}
+.side.sn .sn-toggle,.side.sn .prof{border:0 !important;background:transparent;box-shadow:none;outline:none}
+.side.sn .sn-toggle:focus-visible,.side.sn .prof:focus-visible{box-shadow:0 0 0 2px #1a73e8}
+.side.sn .prof:hover,.side.sn .sn-toggle:hover{background:var(--surface2)}
+.side.sn.mini{position:relative;z-index:40;overflow:visible}
+.side.sn:not(.mini){width:262px}.side.sn .logo{gap:10px}

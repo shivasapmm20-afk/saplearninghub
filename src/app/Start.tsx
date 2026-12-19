@@ -231,7 +231,7 @@ export function Start({ onOpen }: { onOpen: () => void }) {
   const bgMenu = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest(".tile")) return;
     e.preventDefault();
-    const missing = MODULES.filter((m) => !tiles.some((t) => t.module === m.id));
+    const missing = MODULES.filter((m) => !m.hidden && !tiles.some((t) => t.module === m.id));
     showMenu(e.clientX, e.clientY, [
       ...(missing.length
         ? missing.map((m) => ({ label: `Pin ${m.label}`, icon: m.icon, run: () => save([...tiles, { module: m.id, size: "medium" as TileSize }]) }))
