@@ -77,7 +77,7 @@ export function QuickSearch({ onOpen }: { onOpen: () => void }) {
           <input
             autoFocus
             className="grow paletteinput"
-            placeholder="Search chapters, SAP Notes, questions, journal…"
+            placeholder="Search chapters, text inside Word, SAP Notes, questions…"
             aria-label="Search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -103,7 +103,7 @@ export function QuickSearch({ onOpen }: { onOpen: () => void }) {
           </div>
         )}
         <div className="palettelist" ref={list}>
-          {!q.trim() && <div className="muted small" style={{ padding: "18px" }}>Type to search everything you have learnt: chapter text inside Word files, SAP Note numbers, t-codes like MR11, questions and journal entries.</div>}
+          {!q.trim() && <div className="muted small" style={{ padding: "18px" }}>Type to search everything you have learnt: chapter text inside Word files, SAP Note numbers, t-codes like MR11, questions, links and books.</div>}
           {res && res.hits.length === 0 && <div className="muted small" style={{ padding: 18 }}>No matches for “{q}”.</div>}
           {res?.hits.map((h, i) => {
             const [, short, icon] = kindMeta(h.kind);

@@ -101,8 +101,8 @@ function faces(m: ModuleId, s: Stats, size: TileSize, h24: boolean): [ReactNode,
     case "dashboard":
       return [
         <div style={{ display: "flex", gap: 22 }}>
-          <div>{big(hours(s.journal.weekTotal))}this week</div>
-          <div>{big(s.journal.streak)}day streak</div>
+          <div>{big(s.exam.daysLeft ?? "—")}days to exam</div>
+          <div>{big(`${s.exam.syllabusPct}%`)}syllabus</div>
           <div>{big(s.tasks.dueToday)}tasks today</div>
         </div>,
       ];

@@ -17,7 +17,7 @@ describe("api client", () => {
       ["study_create_chapter", { topic: "Procurement", title: "Account Determination", open: true }],
       ["study_list_chapters", { topicDir: "03-study/Procurement" }],
       ["save_body", { path: "04-sap-notes/1.md", body: "text", hash: "abc" }],
-      ["search", { query: "OBYC", filters: { kinds: ["note"] }, offset: 0, limit: 50 }],
+      ["search", { query: "OBYC", filters: { exclude_kinds: ["journal"], kinds: ["note"] }, offset: 0, limit: 50 }],
       ["conflict_resolve", { copy: "a (conflict 2026-12-13 1853).md", resolution: { choice: "keep_mine" } }],
     ]);
   });

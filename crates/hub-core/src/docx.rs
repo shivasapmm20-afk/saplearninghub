@@ -54,7 +54,13 @@ pub fn blank_document(title: &str) -> Result<Vec<u8>> {
     Ok(buf.into_inner())
 }
 
+/// Marks the start of a heading paragraph in extracted text.
+pub const HEADING_MARK: char = '\u{1E}';
+/// Marks a page break (Word's last rendered break or a hard page break).
+pub const PAGE_MARK: char = '\u{0C}';
+
 /// Plain text of a .docx (paragraphs separated by newlines), for search.
+/// Heading paragraphs start with [`HEADING_MARK`]; page breaks are [`PAGE_MARK`].
 pub fn extract_text(bytes: &[u8]) -> Result<String> {
     let mut z = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| HubError::Invalid(format!("Not a Word file: {e}")))?;
     let mut xml = String::new();
@@ -71,6 +77,24 @@ fn document_xml_text(xml: &str) -> String {
     let mut in_text = false;
     loop {
         match r.read_event() {
+            // Heading paragraphs (Heading 1-9, Title, or any outline level) start with
+            // HEADING_MARK so search can say which section a match sits under.
+            Ok(Event::Empty(e)) if e.name().as_ref() == b"w:pStyle" || e.name().as_ref() == b"w:outlineLvl" => {
+                let heading = e.name().as_ref() == b"w:outlineLvl"
+                    || e.attributes().flatten().any(|a| {
+                        a.key.as_ref() == b"w:val" && {
+                            let v = String::from_utf8_lossy(&a.value).to_lowercase();
+                            v.starts_with("heading") || v == "title" || v.starts_with("berschrift") || v.starts_with("titre")
+                        }
+                    });
+                let para_start = out.rfind('\n').map(|i| i + 1).unwrap_or(0);
+                if heading && !out[para_start..].starts_with(HEADING_MARK) {
+                    out.insert(para_start, HEADING_MARK);
+                }
+            }
+            // Where Word last broke pages (written on every save) and hard page breaks.
+            Ok(Event::Empty(e)) if e.name().as_ref() == b"w:lastRenderedPageBreak" => out.push(PAGE_MARK),
+            Ok(Event::Empty(e)) if e.name().as_ref() == b"w:br" && e.attributes().flatten().any(|a| a.key.as_ref() == b"w:type" && a.value.as_ref() == b"page") => out.push(PAGE_MARK),
             Ok(Event::Start(e)) if e.name().as_ref() == b"w:t" => in_text = true,
             Ok(Event::End(e)) if e.name().as_ref() == b"w:t" => in_text = false,
             Ok(Event::End(e)) if e.name().as_ref() == b"w:p" => out.push('\n'),
@@ -97,7 +121,7 @@ mod tests {
         let b = blank_document("GR/IR & Account Determination").unwrap();
         assert_eq!(&b[..2], b"PK");
         let t = extract_text(&b).unwrap();
-        assert_eq!(t.trim(), "GR/IR & Account Determination");
+        assert_eq!(t.trim().trim_start_matches(HEADING_MARK), "GR/IR & Account Determination");
     }
 
     #[test]
@@ -105,5 +129,11 @@ mod tests {
         let xml = r#"<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>OBYC maps </w:t></w:r><w:r><w:t xml:space="preserve">BSX</w:t></w:r></w:p><w:p><w:r><w:t>WRX</w:t><w:tab/><w:t>GBB</w:t></w:r></w:p></w:body></w:document>"#;
         assert_eq!(document_xml_text(xml), "OBYC maps BSX\nWRX\tGBB\n");
         assert!(extract_text(b"not a zip").is_err());
+    }
+
+    #[test]
+    fn marks_headings_and_page_breaks() {
+        let xml = r#"<w:document xmlns:w="x"><w:body><w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>GR/IR</w:t></w:r></w:p><w:p><w:r><w:t>MR11 clears</w:t></w:r></w:p><w:p><w:r><w:lastRenderedPageBreak/><w:t>OBYC</w:t></w:r></w:p></w:body></w:document>"#;
+        assert_eq!(document_xml_text(xml), "\u{1E}GR/IR\nMR11 clears\n\u{0C}OBYC\n");
     }
 }

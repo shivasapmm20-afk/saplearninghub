@@ -186,7 +186,7 @@ export function tilesFrom(launchpad: Frontmatter): TileConf[] {
   const raw = Array.isArray(launchpad.tiles) ? launchpad.tiles : [];
   const tiles = raw
     .map((t) => t as Record<string, unknown>)
-    .filter((t) => isModuleId(t.module))
+    .filter((t) => isModuleId(t.module) && t.module !== "journal") // Journal was removed in 0.1.9
     .map((t) => ({ module: t.module as ModuleId, size: (["small", "medium", "wide"].includes(String(t.size)) ? t.size : "medium") as TileConf["size"], color: typeof t.color === "string" ? t.color : undefined }))
     // Syllabus and Goals now live inside the Exam module: old layouts show one Exam tile
     .map((t) => (t.module === "syllabus" || t.module === "goals" ? { ...t, module: "exams" as ModuleId } : t))

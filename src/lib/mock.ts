@@ -86,7 +86,7 @@ function seed() {
   ];
   for (const [t, chs] of topics) {
     addDir(`03-study/${t}`);
-    for (const [c, d, kb] of chs) put(`03-study/${t}/${c}/${c}.docx`, null, "", ago(d, 18 - (d % 6), 40 + (d % 19)), kb * 1024);
+    for (const [c, d, kb] of chs) put(`03-study/${t}/${c}/${c}.docx`, null, mockWordText(t, c), ago(d, 18 - (d % 6), 40 + (d % 19)), kb * 1024);
   }
   const notes: [string, string, string, string, string, number, string][] = [
     ["1234567", "MIRO: tolerance key PP blocks invoice for small price variance", "MM-IV-LIV", "MIRO, OMR6, MRBR", "UAT · client A", 1, "Explains how tolerance key PP (price variance) is evaluated per item in MIRO."],
@@ -211,6 +211,49 @@ function rename(from: string, to: string) {
   for (const d of [...dirs]) if (d === from || d.startsWith(`${from}/`)) { dirs.delete(d); addDir(to + d.slice(from.length)); }
 }
 
+// Sample text of a Word chapter, as the Rust extractor returns it: heading
+// paragraphs start with \u001e and Word's saved page breaks are \f.
+function mockWordText(topic: string, c: string) {
+  const H = "\u001e";
+  return [
+    `${H}${c}`,
+    `Notes on ${c} in S/4HANA Sourcing and Procurement (${topic}). Written from project experience.`,
+    `${H}Configuration`,
+    `SPRO path and the key settings. Check OBYC transaction keys BSX, WRX and GBB where the posting hits stock or the GR/IR clearing account.`,
+    `\f${H}Key transactions`,
+    `ME21N to create the purchase order, MIGO for the goods receipt, MIRO for the invoice and MR11 to clear old GR/IR balances.`,
+    `${H}Common issues`,
+    `Price variance blocks in MIRO (tolerance key PP), GR/IR differences after partial deliveries, and the WRX posting going to the wrong account.`,
+    "",
+  ].join("\n");
+}
+
+function mockMatches(body: string, words: string[]): T.SearchMatch[] {
+  const lines = body.split("\n");
+  const out: T.SearchMatch[] = [];
+  let section: string | null = null;
+  let page = 1;
+  const paged = body.includes("\f");
+  for (const raw of lines) {
+    page += (raw.match(/\f/g) ?? []).length;
+    const line = raw.replace(/\f/g, "");
+    // eslint-disable-next-line no-control-regex
+    if (line.startsWith("\u001e") || line.startsWith("#")) { section = line.replace(/^[\u001e#\s]+/, ""); }
+    const low = line.toLowerCase();
+    if (!words.length || !words.some((w) => low.includes(w))) continue;
+    // eslint-disable-next-line no-control-regex
+    const text = line.replace(/^[\u001e#\s]+/, "");
+    const highlights: [number, number][] = [];
+    for (const w of words) {
+      let i = text.toLowerCase().indexOf(w);
+      while (i >= 0) { highlights.push([i, i + w.length]); i = text.toLowerCase().indexOf(w, i + w.length); }
+    }
+    highlights.sort((a, b) => a[0] - b[0]);
+    out.push({ section, page: paged ? page : null, snippet: text.slice(0, 160), highlights });
+  }
+  return out.slice(0, 8);
+}
+
 function search(query: string, filters: T.SearchFilters, offset: number, limit: number): T.SearchResult {
   const t0 = performance.now();
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -232,13 +275,16 @@ function search(query: string, filters: T.SearchFilters, offset: number, limit: 
     if (filters.component && !comp.startsWith(filters.component)) continue;
     if (filters.tcode && !tcodes.map((x) => x.toUpperCase()).includes(filters.tcode.toUpperCase())) continue;
     if (filters.from && f.modified.slice(0, 10) < filters.from) continue;
+    if (filters.exclude_kinds?.includes(kind)) continue;
     facets.kind[kind] = (facets.kind[kind] ?? 0) + 1;
     if (filters.kinds?.length && !filters.kinds.includes(kind)) continue;
     if (topic) facets.topic[topic] = (facets.topic[topic] ?? 0) + 1;
     if (comp) facets.component[comp] = (facets.component[comp] ?? 0) + 1;
     tcodes.forEach((c) => (facets.tcode[c] = (facets.tcode[c] ?? 0) + 1));
     facets.month[month] = (facets.month[month] ?? 0) + 1;
-    const body = (f.body || `${title}. ${String(fm.title ?? "")}`).replace(/[#*\-[\]]/g, " ").replace(/\s+/g, " ").trim();
+    const matches = path.endsWith(".docx") || f.body ? mockMatches(f.body, words) : [];
+    // eslint-disable-next-line no-control-regex
+    const body = (f.body || `${title}. ${String(fm.title ?? "")}`).replace(/[\u001e\f#*\-[\]]/g, " ").replace(/\s+/g, " ").trim();
     const at = words.length ? Math.max(0, body.toLowerCase().indexOf(words[0]) - 40) : 0;
     const snippet = body.slice(at, at + 160) || title;
     const highlights: [number, number][] = [];
@@ -248,7 +294,8 @@ function search(query: string, filters: T.SearchFilters, offset: number, limit: 
     }
     const crumb = path.startsWith("03-study/") ? ["Study", topic] : [{ note: "SAP Notes", question: "Interview", journal: "Journal", task: "Tasks", link: "Links", book: "Books", syllabus: "Syllabus", goal: "Goals", exam: "Exams" }[kind] ?? "Files", topic || comp].filter(Boolean);
     const score = words.reduce((a, w) => a + (title.toLowerCase().includes(w) ? 3 : 1), 0) + (kind === "chapter" ? 2 : 0);
-    hits.push({ path, kind, title, breadcrumb: crumb, snippet, highlights, score });
+    const first = matches[0];
+    hits.push(first ? { path, kind, title, breadcrumb: crumb, snippet: first.snippet, highlights: first.highlights, section: first.section, page: first.page, matches, score } : { path, kind, title, breadcrumb: crumb, snippet, highlights, matches, score });
   }
   hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
   return { total: hits.length, hits: hits.slice(offset, offset + limit), facets, took_ms: Math.max(1, Math.round(performance.now() - t0)) };

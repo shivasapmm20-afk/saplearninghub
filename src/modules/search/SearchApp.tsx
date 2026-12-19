@@ -11,6 +11,7 @@ import { kindMeta, viewForPath } from "../../app/hits";
 import { Highlighted, searchHandoff } from "../../app/QuickSearch";
 import { Btn, Seg, Spinner, useTab } from "../../app/ui";
 import { openInWord } from "../study/StudyHome";
+import { DocMatches, matchesOf, Where } from "../../app/DocMatches";
 
 type DateRange = "any" | "7" | "30" | "365";
 const SAVED_KEY = "hub.savedSearches";
@@ -65,7 +66,16 @@ function Preview({ hit, query }: { hit: SearchHit | undefined; query: string }) 
         </div>
       </div>
       <div className="row wrap" style={{ gap: 6, margin: "12px 0" }}><span className="chip acc">{long}</span></div>
-      <div className="pv"><Highlighted text={hit.snippet} ranges={hit.highlights} /></div>
+      {matchesOf(hit).length > 0 ? (
+        <>
+          <div className="tiny muted" style={{ fontWeight: 700, letterSpacing: 0.3 }}>
+            FOUND IN {matchesOf(hit).length} PLACE{matchesOf(hit).length === 1 ? "" : "S"}{hit.kind === "chapter" ? " INSIDE THE WORD DOCUMENT" : ""}
+          </div>
+          <DocMatches hit={hit} onOpen={() => (hit.kind === "chapter" ? void openInWord(hit.path) : tab.open(v, "tab"))} />
+        </>
+      ) : (
+        <div className="pv"><Highlighted text={hit.snippet} ranges={hit.highlights} /></div>
+      )}
       {text && <div className="pv" style={{ marginTop: 10, maxHeight: 280, overflow: "auto", background: "transparent", padding: 0 }}><Highlighted text={text} ranges={ranges} /></div>}
       <div className="tiny muted" style={{ marginTop: 10 }}>{hit.path}{hit.kind === "chapter" ? " · text indexed from Word" : ""}</div>
       <div className="row wrap" style={{ marginTop: 16, gap: 8 }}>
@@ -176,7 +186,7 @@ export function SearchApp() {
 
   const toggleKind = (k: string) => { setKinds(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]); setSel(0); };
   const kindFacet = base?.facets.kind ?? {};
-  const allKinds = Object.keys({ chapter: 1, note: 1, question: 1, journal: 1, task: 1, link: 1, book: 1, syllabus: 1, goal: 1, ...kindFacet });
+  const allKinds = Object.keys({ chapter: 1, note: 1, question: 1, task: 1, link: 1, book: 1, syllabus: 1, goal: 1, ...kindFacet });
   const topics = Object.entries(res?.facets.topic ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 14);
   const comps = Object.entries(res?.facets.component ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const tcodes = Object.entries(res?.facets.tcode ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 18);
@@ -279,7 +289,8 @@ export function SearchApp() {
                     <b className="trunc">{h.title}</b>
                     <span className="chip" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{short}</span>
                   </div>
-                  <div className="tiny muted">{h.breadcrumb.join(" › ")}</div>
+                  <div className="tiny muted">{h.breadcrumb.join(" › ")}{matchesOf(h).length > 1 ? ` · ${matchesOf(h).length} matches inside` : ""}</div>
+                  {(h.section || h.page) && <div style={{ marginTop: 3 }}><Where m={{ section: h.section ?? null, page: h.page ?? null }} /></div>}
                   <div className="small trunc2" style={{ marginTop: 3 }}><Highlighted text={h.snippet} ranges={h.highlights} /></div>
                 </div>
               </div>
