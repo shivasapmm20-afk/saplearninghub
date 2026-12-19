@@ -12,12 +12,14 @@ export interface ModuleDef {
   /** Windows 8 palette colour for the tile. */
   color: string;
   group: "Study" | "Plan";
+  /** Folded into another module: no tile or nav entry of its own (old layouts map to `exams`). */
+  hidden?: boolean;
 }
 
 export const MODULES: ModuleDef[] = [
   { id: "study", label: "Study", icon: "book", color: "#00aba9", group: "Study" },
-  { id: "exams", label: "Exam", icon: "flag", color: "#7b2fd0", group: "Study" },
-  { id: "syllabus", label: "Syllabus", icon: "tree", color: "#f09609", group: "Study" },
+  { id: "exams", label: "Exam & syllabus", icon: "flag", color: "#7b2fd0", group: "Study" },
+  { id: "syllabus", label: "Syllabus", icon: "tree", color: "#f09609", group: "Study", hidden: true },
   { id: "interview", label: "Interview prep", icon: "quiz", color: "#e3008c", group: "Study" },
   { id: "sap-notes", label: "SAP Notes", icon: "note", color: "#339933", group: "Study" },
   { id: "dashboard", label: "Dashboard", icon: "grid", color: "#1ba1e2", group: "Plan" },
@@ -25,7 +27,7 @@ export const MODULES: ModuleDef[] = [
   { id: "journal", label: "Journal", icon: "pen", color: "#8cbf26", group: "Plan" },
   { id: "links", label: "Links", icon: "link", color: "#a05000", group: "Plan" },
   { id: "books", label: "Books", icon: "library", color: "#2d89ef", group: "Plan" },
-  { id: "goals", label: "Goals", icon: "target", color: "#9f00a7", group: "Plan" },
+  { id: "goals", label: "Goals", icon: "target", color: "#9f00a7", group: "Plan", hidden: true },
   { id: "search", label: "Search", icon: "search", color: "#1e7145", group: "Plan" },
   { id: "settings", label: "Settings", icon: "gear", color: "#525252", group: "Plan" },
 ];
@@ -36,8 +38,7 @@ export const MODULE = Object.fromEntries(MODULES.map((m) => [m.id, m])) as Recor
 export const NAV: { id: ModuleId; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "study", label: "Study" },
-  { id: "syllabus", label: "Syllabus" },
-  { id: "exams", label: "Exam & goals" },
+  { id: "exams", label: "Exam & syllabus" },
   { id: "sap-notes", label: "SAP Notes" },
   { id: "interview", label: "Interview prep" },
   { id: "tasks", label: "Tasks & calendar" },
@@ -48,8 +49,9 @@ export const NAV: { id: ModuleId; label: string }[] = [
 ];
 
 export const TAB_LABEL: Partial<Record<ModuleId, string>> = {
-  exams: "Exam & goals",
-  goals: "Exam & goals",
+  exams: "Exam & syllabus",
+  goals: "Exam & syllabus",
+  syllabus: "Exam & syllabus",
   tasks: "Tasks & calendar",
 };
 
@@ -67,8 +69,7 @@ export interface TileConf {
 /** Spec 6.2 default layout (also seeded in _settings/launchpad.md). */
 export const DEFAULT_TILES: TileConf[] = [
   { module: "study", size: "wide" },
-  { module: "exams", size: "medium" },
-  { module: "syllabus", size: "medium" },
+  { module: "exams", size: "wide" },
   { module: "interview", size: "medium" },
   { module: "sap-notes", size: "medium" },
   { module: "dashboard", size: "wide" },
@@ -76,7 +77,6 @@ export const DEFAULT_TILES: TileConf[] = [
   { module: "journal", size: "medium" },
   { module: "links", size: "small" },
   { module: "books", size: "small" },
-  { module: "goals", size: "small" },
   { module: "search", size: "small" },
   { module: "settings", size: "small" },
 ];
@@ -102,7 +102,7 @@ export function recordModule(type: string): ModuleId {
     case "book": return "books";
     case "task": return "tasks";
     case "journal": return "journal";
-    case "syllabus": return "syllabus";
+    case "syllabus": return "exams";
     default: return "search";
   }
 }

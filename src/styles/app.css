@@ -341,3 +341,38 @@ table.t.dense td .trunc{max-width:100%}
 .chip .chip-x{display:inline-grid;place-items:center;width:16px;height:16px;margin:0 -4px 0 0;border-radius:50%;color:inherit;opacity:.6;font-size:14px;line-height:1;padding:0}
 .chip .chip-x:hover{opacity:1;background:rgba(0,0,0,.08)}
 .chip .chip-x svg.i{width:11px;height:11px}
+.examhub-switch{display:flex;justify-content:flex-start;margin:0 0 10px}
+/* ---- colourful screens (0.1.7): gradient tiles, coloured areas, vivid chips */
+.gtiles{display:grid;gap:14px;margin-bottom:18px}
+.gtile{position:relative;overflow:hidden;border-radius:18px;padding:16px 18px;color:#fff;min-height:112px;box-shadow:0 10px 28px -12px rgba(0,0,0,.35);transition:transform .25s var(--spring),box-shadow .25s}
+.gtile:hover{transform:translateY(-2px);box-shadow:0 16px 34px -12px rgba(0,0,0,.4)}
+.gtile::before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.32),rgba(255,255,255,0) 48%);pointer-events:none}
+.gtile .gt-l{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;opacity:.95;position:relative}
+.gtile .gt-l svg.i{width:16px;height:16px}
+.gtile .gt-v{font-size:34px;font-weight:700;letter-spacing:-.02em;margin-top:6px;position:relative;font-variant-numeric:tabular-nums}
+.gtile .gt-s{font-size:12px;opacity:.9;position:relative}
+.gtile svg.gt-bg{position:absolute;right:-12px;bottom:-14px;width:96px;height:96px;opacity:.16;stroke-width:1.4}
+/* syllabus areas get their own colour */
+.tree .node.area{border-left:4px solid var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 7%,transparent);margin:4px 0}
+.tree .node.area:hover{background:color-mix(in srgb,var(--c,var(--accent)) 13%,transparent)}
+.tree .node.area .anum{display:inline-grid;place-items:center;min-width:26px;height:22px;border-radius:7px;background:var(--c);color:#fff;font-size:11px;font-weight:700}
+.tree .node.area .bar i{background:var(--c) !important}
+.tree .kids .kids{border-left-color:color-mix(in srgb,var(--c,var(--accent)) 45%,transparent)}
+.tree .cb.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
+.examhead{border-radius:18px;padding:18px 20px;color:#fff;margin-bottom:16px;position:relative;overflow:hidden}
+/* tasks calendar */
+.mcell.today .mday{background:linear-gradient(135deg,#e3008c,#7b2fd0);color:#fff;border-radius:999px;padding:1px 7px}
+.mcell.wkend{background:color-mix(in srgb,#1ba1e2 5%,var(--surface))}
+.mev{background-image:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,0))}
+.sidehead{margin:-16px -18px 10px;padding:12px 18px;border-radius:16px 16px 0 0;color:#fff;display:flex;align-items:center;justify-content:space-between}
+.sidehead h3{color:#fff;margin:0}
+.sidehead .btn{background:rgba(255,255,255,.22);color:#fff;border:0}
+.tline .cb.on{background:#339933;border-color:#339933;color:#fff}
+/* journal */
+.jchip{color:#fff !important;border:0 !important;background:var(--c) !important}
+.jchip .chip-x{color:#fff}
+.jlog tr.today td{background:color-mix(in srgb,#00aba9 8%,transparent)}
+.jlog .jdate{display:flex;align-items:center;gap:8px}
+.jlog .jdate i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sidehead .chip{background:rgba(255,255,255,.25) !important;color:#fff !important}
+.jchip .chip-x{background:rgba(255,255,255,.25) !important;color:#fff !important;font-weight:700;border:0 !important;box-shadow:none !important;opacity:.9}

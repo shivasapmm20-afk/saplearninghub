@@ -10,6 +10,7 @@ import { Icon } from "../../app/icons";
 import { taskDue, useStats } from "../../app/stats";
 import { binRecord, Btn, Chip, errText, Field, Modal, PageHead, Seg } from "../../app/ui";
 import type { Rec } from "../../lib/records";
+import { grad, GradTiles } from "../../app/Colour";
 
 type Section = "all" | "work" | "study";
 const WORK = "#e8a33d";
@@ -140,6 +141,12 @@ export function Tasks() {
         <Seg value={sec} onChange={setSec} label="Section" options={[["all", "All"], ["work", "Work"], ["study", "Study"]]} />
         <Btn primary icon="plus" onClick={() => setDlg({ date: picked })}>New task</Btn>
       </PageHead>
+      <GradTiles tiles={[
+        { label: "Today", value: (byDay.get(today) ?? []).filter((t) => !isDone(t)).length, sub: `${(byDay.get(today) ?? []).filter(isDone).length} done today`, icon: "cal", g: 1 },
+        { label: "Open tasks", value: open.length, sub: `${open.filter((t) => str(t.fm, "section") === "work").length} Work · ${open.filter((t) => str(t.fm, "section") !== "work").length} Study`, icon: "check", g: 0 },
+        { label: "Overdue", value: overdue, sub: overdue ? "tick them off or move the date" : "nothing overdue", icon: "warn", g: overdue ? 2 : 3 },
+        { label: "Done this month", value: tasks.filter((t) => isDone(t) && taskDue(t).slice(0, 7) === ymd(month).slice(0, 7)).length, sub: month.toLocaleDateString("en-GB", { month: "long" }), icon: "star", g: 4 },
+      ]} />
       <div className="g" style={{ gridTemplateColumns: "minmax(0,1fr) 320px", alignItems: "start" }}>
         <div className="card rise">
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
@@ -161,13 +168,13 @@ export function Tasks() {
                   role="button"
                   tabIndex={0}
                   aria-label={`${nice(k, { weekday: "long", day: "numeric", month: "long" })}, ${items.length} task${items.length === 1 ? "" : "s"}. Double-click to add a task.`}
-                  className={`mcell ${d.getMonth() !== month.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === picked ? "picked" : ""}`}
+                  className={`mcell ${d.getDay() === 0 || d.getDay() === 6 ? "wkend" : ""} ${d.getMonth() !== month.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === picked ? "picked" : ""}`}
                   onClick={() => setPicked(k)}
                   onDoubleClick={() => setDlg({ date: k })}
                   onKeyDown={(e) => { if (e.key === "Enter") setDlg({ date: k }); }}
                 >
                   <span className="mnum">
-                    {d.getDate()}
+                    <span className="mday">{d.getDate()}</span>
                     {examDay === k && <i className="edot" title="Exam day" />}
                     <button className="madd plain" aria-label={`Add task on ${k}`} title="Add task" onClick={(e) => { e.stopPropagation(); setPicked(k); setDlg({ date: k }); }}><Icon name="plus" /></button>
                   </span>
@@ -185,7 +192,7 @@ export function Tasks() {
         </div>
         <div className="col" style={{ gap: 14 }}>
           <div className="card rise">
-            <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="sidehead" style={{ background: grad(1) }}>
               <h3 style={{ margin: 0 }}>{picked === today ? "Today" : nice(picked, { weekday: "long", day: "numeric", month: "short" })}</h3>
               <Btn small icon="plus" onClick={() => setDlg({ date: picked })}>Add</Btn>
             </div>
@@ -195,7 +202,7 @@ export function Tasks() {
             </div>
           </div>
           <div className="card rise">
-            <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="sidehead" style={{ background: grad(0) }}>
               <h3 style={{ margin: 0 }}>Open tasks</h3>
               <div className="row" style={{ gap: 6 }}>{overdue > 0 && <Chip tone="bad">{overdue} overdue</Chip>}<Chip>{open.length}</Chip></div>
             </div>

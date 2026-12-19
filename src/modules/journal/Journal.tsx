@@ -13,6 +13,7 @@ import { useStats } from "../../app/stats";
 import { DateFilterBar, dateBounds, inRange, NO_DATE_FILTER, SortSelect, type DateFilter } from "../../app/ListTools";
 import { binRecord, Btn, Card, Chip, Empty, errText, Field, Loading, Modal, PageHead } from "../../app/ui";
 import type { Rec } from "../../lib/records";
+import { colourFor, GradTiles } from "../../app/Colour";
 
 const studied = (j: Rec): string[] => (Array.isArray(j.fm.studied) ? j.fm.studied.map((x) => String(x)).filter(Boolean) : []);
 const dateOf = (j: Rec) => day(j.fm, "date") || j.path.split("/").pop()!.slice(0, 10);
@@ -134,6 +135,12 @@ export function Journal() {
         <Chip tone="ok" icon="fire">{stats.journal.streak}-day streak</Chip>
         <Btn primary icon="plus" onClick={() => setDlg(today)}>Log what I learned</Btn>
       </PageHead>
+      <GradTiles tiles={[
+        { label: "Topics learned", value: topicCount, sub: "different topics in your log", icon: "book", g: 0 },
+        { label: "This week", value: hours(stats.journal.weekTotal), sub: "time logged since Monday", icon: "clock", g: 1 },
+        { label: "Streak", value: `${stats.journal.streak} d`, sub: stats.journal.streak ? "keep it going today" : "log a topic to start", icon: "fire", g: 2 },
+        { label: "Days logged", value: journal.filter((j) => studied(j).length || num(j.fm, "minutes") > 0).length, sub: "since you started", icon: "cal", g: 3 },
+      ]} />
       <div className="g" style={{ gridTemplateColumns: "minmax(0,1fr) 320px", alignItems: "start" }}>
         <div className="col" style={{ gap: 14 }}>
           <form className="card rise row" onSubmit={(e) => { e.preventDefault(); void quickAdd(); }}>
@@ -157,12 +164,12 @@ export function Journal() {
                   {rows.map((j) => {
                     const k = dateOf(j);
                     return (
-                      <tr key={j.path} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, menu(j), nice(k)); }}>
+                      <tr key={j.path} className={k === today ? "today" : ""} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, menu(j), nice(k)); }}>
                         <td><div className="small" style={{ fontWeight: k === today ? 700 : 500 }}>{k === today ? "Today" : nice(k)}</div></td>
                         <td>
                           <div className="row wrap" style={{ gap: 6 }}>
                             {studied(j).map((s) => (
-                              <span key={s} className="chip acc">
+                              <span key={s} className="chip jchip" style={{ ["--c" as string]: colourFor(unwiki(s)) }}>
                                 {unwiki(s)}
                                 <button className="plain chip-x" aria-label={`Remove ${unwiki(s)}`} title="Remove" onClick={() => { const prev = studied(j); void setDay(j, { studied: prev.filter((x) => x !== s) }).then(() => useHub.getState().toast(`Removed “${unwiki(s)}”`, "ok", { label: "Undo", run: () => void setDay(j, { studied: prev }) })); }}>×</button>
                               </span>
@@ -185,13 +192,6 @@ export function Journal() {
           </div>
         </div>
         <div className="col" style={{ gap: 14 }}>
-          <Card title="Summary">
-            <div className="row" style={{ gap: 24 }}>
-              <div><div style={{ fontSize: 26, fontWeight: 700 }}>{topicCount}</div><div className="tiny muted">topics learned</div></div>
-              <div><div style={{ fontSize: 26, fontWeight: 700 }}>{hours(stats.journal.weekTotal)}</div><div className="tiny muted">this week</div></div>
-              <div><div style={{ fontSize: 26, fontWeight: 700 }}>{stats.journal.streak}</div><div className="tiny muted">day streak</div></div>
-            </div>
-          </Card>
           <Card title="Last 6 months">
             <div className="heat" role="img" aria-label="Days with learning logged, last 6 months">
               {cells.map((c) => <i key={c.k} title={c.k} className={`h${level(c.m)} ${c.future ? "fut" : ""}`} />)}

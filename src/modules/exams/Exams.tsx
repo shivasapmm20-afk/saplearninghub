@@ -8,6 +8,7 @@ import { recordView, useHub } from "../../store/hub";
 import { Icon } from "../../app/icons";
 import { leaves } from "../../lib/md";
 import { useStats } from "../../app/stats";
+import { grad, SOLID } from "../../app/Colour";
 import { Bar, Btn, Chip, errText, Field, InlineInput, Modal, PageHead, rise, useOpener, useTab } from "../../app/ui";
 
 function NewGoal({ onClose }: { onClose: () => void }) {
@@ -32,29 +33,6 @@ function NewGoal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NewExam({ onClose }: { onClose: () => void }) {
-  const [f, setF] = useState({ code: "", name: "", passing_score: "76" });
-  const [err, setErr] = useState("");
-  const go = async () => {
-    try {
-      await api.createRecord("exam", f);
-      await useHub.getState().reload("exams");
-      onClose();
-    } catch (e) {
-      setErr(errText(e));
-    }
-  };
-  return (
-    <Modal title="New exam" onClose={onClose} footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary icon="plus" disabled={!f.code.trim()} onClick={go}>Create exam</Btn></>}>
-      <div className="col">
-        <Field label="Exam code"><input className="field" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="C_TS452" /></Field>
-        <Field label="Name"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="S/4HANA Sourcing and Procurement" /></Field>
-        <Field label="Cut score %"><input className="field" type="number" value={f.passing_score} onChange={(e) => setF({ ...f, passing_score: e.target.value })} /></Field>
-        {err && <div className="small" style={{ color: "var(--bad)" }}>{err}</div>}
-      </div>
-    </Modal>
-  );
-}
 
 interface Attempt { date: string; score: number; result: string }
 
@@ -68,7 +46,6 @@ export function Exams() {
   const updateSettings = useHub((x) => x.updateSettings);
   const opener = useOpener();
   const [newGoal, setNewGoal] = useState(false);
-  const [newExam, setNewExam] = useState(false);
   const [attempt, setAttempt] = useState({ date: "", score: "" });
   useEffect(() => ensure("exams", "goals", "interview"), [ensure]);
 
@@ -103,17 +80,16 @@ export function Exams() {
 
   return (
     <>
-      <PageHead crumbs={["Exam & goals", s.exam.code || "—"]} title={exam ? `${s.exam.code} · ${str(exam.fm, "name")}` : "Exam & goals"} sub={exam ? `cut score ${s.exam.passing}% · status ${str(exam.fm, "status", "preparing")}` : undefined}>
+      <PageHead crumbs={["Exam & syllabus", s.exam.code || "—"]} title={exam ? `${s.exam.code} · ${str(exam.fm, "name")}` : "Exam & goals"} sub={exam ? `cut score ${s.exam.passing}% · status ${str(exam.fm, "status", "preparing")}` : undefined}>
         {exams.length > 1 && (
-          <select className="field slim" style={{ width: 150 }} aria-label="Target exam" value={s.exam.code} onChange={(e) => void updateSettings("profile", { target_exam: e.target.value })}>
+          <select className="field slim" style={{ width: 150 }} aria-label="Exam" value={s.exam.code} onChange={(e) => void updateSettings("profile", { target_exam: e.target.value })}>
             {exams.map((e) => <option key={e.path}>{str(e.fm, "code")}</option>)}
           </select>
         )}
-        <Btn icon="plus" onClick={() => setNewExam(true)}>New exam</Btn>
         <Btn primary icon="plus" onClick={() => setNewGoal(true)}>New goal</Btn>
       </PageHead>
       <div className="g g4">
-        <div className="card rise countdown" style={rise(0)}>
+        <div className="card rise countdown" style={{ ...rise(0), background: grad(1) }}>
           <div className="small" style={{ opacity: 0.9 }}>
             Exam date ·{" "}
             <InlineInput className="dateinvis" type="date" label="Exam date" value={s.exam.date} onCommit={(v) => void setExamField("exam_date", v || null)} />
@@ -121,9 +97,9 @@ export function Exams() {
           <div style={{ fontSize: 52, fontWeight: 300, lineHeight: 1.1 }}>{s.exam.daysLeft ?? "—"}</div>
           <div>{s.exam.daysLeft === null ? "pick a date above" : s.exam.daysLeft < 0 ? "days since the exam" : "days to go"}</div>
         </div>
-        <div className="card kpi rise" style={rise(1)}><div className="l"><Icon name="target" />Readiness (weighted)</div><div className="v">{s.exam.readiness}%</div><div className="tiny muted">target 85% before booking a slot</div></div>
-        <div className="card kpi rise" style={rise(2)}><div className="l"><Icon name="tree" />Objectives ticked</div><div className="v">{s.exam.done} / {s.exam.total}</div><Bar value={s.exam.syllabusPct} style={{ marginTop: 8 }} /></div>
-        <div className="card kpi rise" style={rise(3)}><div className="l"><Icon name="quiz" />Avg quiz grade · 30 d</div><div className="v">{avgLabel}</div><div className="tiny muted">{weak[0] ? `weakest: ${weak[0].topic}` : "grade questions in Interview prep"}</div></div>
+        <div className="gtile rise" style={{ background: grad(0), ...rise(1) }}><div className="gt-l"><Icon name="target" />Readiness (weighted)</div><div className="gt-v">{s.exam.readiness}%</div><div className="gt-s">target 85% before booking a slot</div><Icon name="target" className="gt-bg" /></div>
+        <div className="gtile rise" style={{ background: grad(3), ...rise(2) }}><div className="gt-l"><Icon name="tree" />Objectives ticked</div><div className="gt-v">{s.exam.done} / {s.exam.total}</div><div className="gt-s">{s.exam.syllabusPct}% of the syllabus</div><Icon name="tree" className="gt-bg" /></div>
+        <div className="gtile rise" style={{ background: grad(2), ...rise(3) }}><div className="gt-l"><Icon name="quiz" />Avg quiz grade · 30 d</div><div className="gt-v">{avgLabel}</div><div className="gt-s">{weak[0] ? `weakest: ${weak[0].topic}` : "grade questions in Interview prep"}</div><Icon name="quiz" className="gt-bg" /></div>
       </div>
       <div className="g" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)", marginTop: 18 }}>
         <div className="card rise">
@@ -131,12 +107,12 @@ export function Exams() {
           <div style={{ display: "grid", gridTemplateColumns: "170px repeat(5,1fr)", gap: 4, fontSize: 12 }}>
             <div />
             {[1, 2, 3, 4, 5].map((n) => <div key={n} className="muted" style={{ textAlign: "center" }}>★{n}</div>)}
-            {s.exam.areas.map((a) => {
+            {s.exam.areas.map((a, ai) => {
               const counts = [1, 2, 3, 4, 5].map((n) => leaves(a.objectives).filter((o) => o.confidence === n).length);
               return [
-                <div key={a.rec.path} style={{ padding: "6px 0" }} className="trunc">{str(a.rec.fm, "area")}</div>,
+                <div key={a.rec.path} style={{ padding: "6px 0", display: "flex", alignItems: "center", gap: 8 }} className="trunc"><i style={{ width: 10, height: 10, borderRadius: 3, background: SOLID[ai % SOLID.length], flex: "none" }} />{str(a.rec.fm, "area")}</div>,
                 ...counts.map((v, i) => (
-                  <div key={`${a.rec.path}-${i}`} className="heatcell" style={{ background: `color-mix(in srgb,var(--accent) ${Math.min(100, v * 22)}%,var(--surface2))`, color: v > 2 ? "#fff" : undefined }}>{v || ""}</div>
+                  <div key={`${a.rec.path}-${i}`} className="heatcell" style={{ background: v ? `color-mix(in srgb,${SOLID[ai % SOLID.length]} ${Math.min(100, 30 + v * 22)}%,var(--surface2))` : undefined, color: v ? "#fff" : undefined, fontWeight: 700 }}>{v || ""}</div>
                 )),
               ];
             })}
@@ -181,7 +157,6 @@ export function Exams() {
         </div>
       </div>
       {newGoal && <NewGoal onClose={() => setNewGoal(false)} />}
-      {newExam && <NewExam onClose={() => setNewExam(false)} />}
     </>
   );
 }

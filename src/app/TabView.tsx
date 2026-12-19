@@ -9,8 +9,7 @@ import { StudyHome } from "../modules/study/StudyHome";
 import { TopicPage } from "../modules/study/TopicPage";
 import { ChapterPage } from "../modules/study/ChapterPage";
 import { NewChapter } from "../modules/study/NewChapter";
-import { Syllabus } from "../modules/syllabus/Syllabus";
-import { Exams } from "../modules/exams/Exams";
+import { ExamHub } from "../modules/exams/ExamHub";
 import { SapNotes } from "../modules/sap-notes/SapNotes";
 import { Interview } from "../modules/interview/Interview";
 import { Tasks } from "../modules/tasks/Tasks";
@@ -31,8 +30,9 @@ function Body({ view }: { view: View }) {
       switch (view.module) {
         case "dashboard": return <Dashboard />;
         case "study": return <StudyHome />;
-        case "syllabus": return <Syllabus />;
-        case "exams": case "goals": return <Exams />;
+        case "syllabus": return <ExamHub start="syllabus" />;
+        case "exams": return <ExamHub />;
+        case "goals": return <ExamHub start="overview" />;
         case "sap-notes": return <SapNotes />;
         case "interview": return <Interview />;
         case "tasks": return <Tasks />;

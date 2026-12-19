@@ -12,6 +12,7 @@ import { Icon } from "../../app/icons";
 import { areaProgress, examCode, useStats } from "../../app/stats";
 import { Bar, binRecord, Btn, Card, Chip, Empty, errText, Field, Loading, Modal, PageHead, Seg, Stars, useOpener } from "../../app/ui";
 import type { Rec } from "../../lib/records";
+import { GradTiles, SOLID } from "../../app/Colour";
 
 type Filter = "all" | "low" | "todo";
 
@@ -191,9 +192,9 @@ function AreaNode({ area, filter, expandAll, index, count, onMove, dialog }: { a
   ];
   return (
     <>
-      <div className="node area" onClick={() => setOpen(!open)} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, items(), name); }} style={{ cursor: "pointer" }}>
+      <div className="node area" style={{ ["--c" as string]: SOLID[index % SOLID.length], cursor: "pointer" }} onClick={() => setOpen(!open)} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, items(), name); }}>
         <span className="tt-caret plain" style={{ transform: open ? "rotate(90deg)" : undefined }}><Icon name="chev" /></span>
-        <span className="tiny muted">{String(index + 1).padStart(2, "0")}</span>
+        <span className="anum">{String(index + 1).padStart(2, "0")}</span>
         <span className="grow" style={{ fontWeight: 600 }}>{name}</span>
         {area.fm.weight_pct !== undefined && String(area.fm.weight_pct) !== "" && <Chip>{weightLabel(area.fm.weight_pct)}</Chip>}
         <Bar value={p.pct} style={{ width: 90 }} i={index} />
@@ -201,7 +202,7 @@ function AreaNode({ area, filter, expandAll, index, count, onMove, dialog }: { a
         {moreBtn("Area options", items, name)}
       </div>
       {open && (
-        <div className="kids">
+        <div className="kids" style={{ ["--c" as string]: SOLID[index % SOLID.length] }}>
           {p.objectives.map((o) => <ObjRow key={o.line} o={o} area={area} filter={filter} dialog={dialog} />)}
           {p.objectives.length === 0 && <div className="small muted" style={{ padding: "6px 10px" }}>No objectives yet. Add the ones from SAP's exam page.</div>}
           <form className="row" style={{ padding: "6px 10px" }} onSubmit={(e) => { e.preventDefault(); void add(); }}>
@@ -230,11 +231,12 @@ export function Syllabus() {
   const updateSettings = useHub((x) => x.updateSettings);
   const [filter, setFilter] = useState<Filter>("all");
   const [expandAll, setExpandAll] = useState(0);
-  const [sel, setSel] = useState("");
   const [dlg, setDlg] = useState<Dlg | null>(null);
   useEffect(() => ensure("exams", "study"), [ensure]);
 
-  const exam = exams.find((e) => examCode(e).toLowerCase() === (sel || s.exam.code).toLowerCase()) ?? exams[0] ?? null;
+  // the selected exam is the target exam (shared with the Exam overview)
+  const setSel = (c: string) => void updateSettings("profile", { target_exam: c });
+  const exam = exams.find((e) => examCode(e).toLowerCase() === s.exam.code.toLowerCase()) ?? exams[0] ?? null;
   const code = exam ? examCode(exam) : "";
   const areas = useMemo(
     () => syllabus.filter((a) => str(a.fm, "exam").toLowerCase() === code.toLowerCase()).sort((a, b) => Number(a.fm.order ?? 0) - Number(b.fm.order ?? 0)),
@@ -250,8 +252,8 @@ export function Syllabus() {
 
   const newSyllabus = () =>
     setDlg({
-      title: "New syllabus", ok: "Create",
-      text: "A syllabus belongs to one exam. Add its areas and objectives next.",
+      title: "New exam", ok: "Create",
+      text: "Each exam has its own syllabus. Add its areas and objectives next.",
       fields: [
         { key: "code", label: "Exam code", placeholder: "e.g. C_TS450 or C_S4CPR" },
         { key: "name", label: "Exam name", placeholder: "e.g. SAP Certified - S/4HANA Sourcing and Procurement" },
@@ -261,7 +263,7 @@ export function Syllabus() {
         await api.createRecord("exam", { code: v.code.trim(), name: v.name.trim() || v.code.trim(), passing_score: Number(v.pass) || 70 });
         await reload("exams");
         setSel(v.code.trim());
-        toast(`Syllabus ${v.code.trim()} created. Add its first area.`, "ok");
+        toast(`Exam ${v.code.trim()} created. Add its first syllabus area.`, "ok");
       },
     });
 
@@ -294,9 +296,9 @@ export function Syllabus() {
 
   const syllabusItems = (): MenuItem[] => !exam ? [] : [
     {
-      label: "Rename syllabus…", icon: "edit",
+      label: "Rename exam…", icon: "edit",
       run: () => setDlg({
-        title: "Rename syllabus", ok: "Save",
+        title: "Rename exam", ok: "Save",
         fields: [{ key: "code", label: "Exam code", value: code }, { key: "name", label: "Exam name", value: str(exam.fm, "name") }],
         run: async (v) => {
           const nc = v.code.trim();
@@ -311,34 +313,40 @@ export function Syllabus() {
       }),
     },
     { label: "Add area…", icon: "plus", run: addArea },
-    ...(target.toLowerCase() !== code.toLowerCase() ? [{ label: "Make this my target exam", icon: "target" as const, run: () => void updateSettings("profile", { target_exam: code }).then(() => toast(`${code} is now your target exam`, "ok")) }] : []),
     { label: "Show in folder", icon: "folder", run: () => void api.revealInExplorer(dirOf(exam.path)) },
     { divider: true },
     {
-      label: "Move syllabus to bin…", icon: "trash", danger: true,
+      label: "Move exam to bin…", icon: "trash", danger: true,
       run: () => setDlg({
         title: `Move ${code} to the bin?`, ok: "Move to bin", danger: true,
         text: `The exam ${code} and its ${areas.length} area${areas.length === 1 ? "" : "s"} go to the bin together. Undo brings them back, or later from Settings > Sync > Bin.`,
-        run: async () => { await binRecord(dirOf(exam.path), `${code} syllabus`); setSel(""); },
+        run: async () => { await binRecord(dirOf(exam.path), code); const rest = exams.find((e) => e.path !== exam.path); if (rest) setSel(examCode(rest)); },
       }),
     },
   ];
 
   return (
     <>
-      <PageHead crumbs={["Syllabus", code || "Exam"]} title="Exam syllabus tree">
+      <PageHead crumbs={["Exam & syllabus", code || "Exam"]} title="Syllabus tree">
         {exams.length > 1 && (
-          <select className="field slim" aria-label="Syllabus" value={code} onChange={(e) => setSel(e.target.value)} style={{ width: "auto" }}>
+          <select className="field slim" aria-label="Exam" value={code} onChange={(e) => setSel(e.target.value)} style={{ width: "auto" }}>
             {exams.map((e) => <option key={e.path} value={examCode(e)}>{examCode(e)}</option>)}
           </select>
         )}
         <Seg value={filter} onChange={setFilter} label="Filter" options={[["all", "All"], ["low", "Low confidence"], ["todo", "Not ticked"]]} />
         <Btn icon={expandAll > 0 ? "chev" : "chevd"} onClick={() => setExpandAll(expandAll > 0 ? -Date.now() : Date.now())}>{expandAll > 0 ? "Collapse all" : "Expand all"}</Btn>
-        <Btn primary icon="plus" onClick={newSyllabus}>New syllabus</Btn>
+        <Btn primary icon="plus" onClick={newSyllabus}>New exam</Btn>
       </PageHead>
       {!loaded ? <Loading /> : !exam ? (
-        <Card><Empty icon="tree" title="No syllabus yet" text="Create one for your exam, then add its areas and objectives." action={<Btn primary icon="plus" onClick={newSyllabus}>New syllabus</Btn>} /></Card>
+        <Card><Empty icon="tree" title="No exam yet" text="Create your exam, then add its syllabus areas and objectives." action={<Btn primary icon="plus" onClick={newSyllabus}>New exam</Btn>} /></Card>
       ) : (
+        <>
+        <GradTiles tiles={[
+          { label: "Days to exam", value: s.exam.daysLeft ?? "—", sub: s.exam.date ? `${code} · ${s.exam.date}` : "set the date in the exam view", icon: "clock", g: 1 },
+          { label: "Syllabus done", value: `${pct}%`, sub: `${done} of ${total} objectives ticked`, icon: "tree", g: 0 },
+          { label: "Weighted readiness", value: `${ready}%`, sub: `cut score ${passing}%`, icon: "target", g: ready >= passing ? 3 : 2 },
+          { label: "Areas", value: areas.length, sub: low.length ? `${low.length} weak objective${low.length === 1 ? "" : "s"} (★1-2)` : "no weak spots rated", icon: "layers", g: 4 },
+        ]} />
         <div className="g" style={{ gridTemplateColumns: "minmax(0,1.5fr) minmax(0,1fr)", alignItems: "start" }}>
           <div className="card tree rise" style={{ padding: 10 }}>
             <div className="node" style={{ fontWeight: 700 }} onContextMenu={(e) => { e.preventDefault(); useHub.getState().showMenu(e.clientX, e.clientY, syllabusItems(), code); }}>
@@ -346,7 +354,7 @@ export function Syllabus() {
               <Icon name="flag" />
               <span className="grow">{code}{str(exam.fm, "name") && ` · ${str(exam.fm, "name")}`}</span>
               <Chip tone="acc">{pct}%</Chip>
-              {moreBtn("Syllabus options", syllabusItems, code)}
+              {moreBtn("Exam options", syllabusItems, code)}
             </div>
             <div className="kids">
               {areas.map((a, i) => <AreaNode key={a.path} area={a} filter={filter} expandAll={expandAll} index={i} count={areas.length} onMove={(d) => void moveArea(i, d)} dialog={setDlg} />)}
@@ -357,17 +365,6 @@ export function Syllabus() {
             </div>
           </div>
           <div className="col" style={{ gap: 18 }}>
-            <div className="card rise">
-              <h3>Weighted readiness</h3>
-              <div style={{ fontSize: 40, fontWeight: 700 }}>{ready}%</div>
-              <div className="small muted">Σ(weight midpoint × completion) / Σ weights</div>
-              <Bar value={ready} style={{ marginTop: 12, height: 12 }} />
-              <div className="row tiny muted" style={{ justifyContent: "space-between", marginTop: 4 }}>
-                <span>0</span>
-                <span style={{ color: "var(--bad)" }}>cut score {passing}%</span>
-                <span>100</span>
-              </div>
-            </div>
             <div className="card rise">
               <h3>Lowest confidence</h3>
               {low.length === 0 && <div className="small muted">Rate objectives with ★ to see weak spots here.</div>}
@@ -385,6 +382,7 @@ export function Syllabus() {
             </div>
           </div>
         </div>
+        </>
       )}
       {dlg && <DialogHost d={dlg} onClose={() => setDlg(null)} />}
     </>

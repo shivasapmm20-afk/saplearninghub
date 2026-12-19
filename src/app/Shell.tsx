@@ -69,7 +69,7 @@ function Sidebar() {
   const lock = useHub((s) => s.lock);
   const profile = useHub((s) => s.settings.profile);
   const cur = tabs.find((t) => t.id === active)?.view;
-  const curModule = cur?.kind === "module" ? (cur.module === "goals" ? "exams" : cur.module) : cur?.kind === "topic" || cur?.kind === "chapter" || cur?.kind === "new-chapter" ? "study" : cur?.kind === "record" ? recordModule(cur.type) : null;
+  const curModule = cur?.kind === "module" ? (cur.module === "goals" || cur.module === "syllabus" ? "exams" : cur.module) : cur?.kind === "topic" || cur?.kind === "chapter" || cur?.kind === "new-chapter" ? "study" : cur?.kind === "record" ? recordModule(cur.type) : null;
   const name = str(profile, "display_name", "Shiva Arul");
   return (
     <aside className="side">
