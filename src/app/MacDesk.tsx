@@ -8,12 +8,12 @@ import { api } from "../lib/api";
 import { str } from "../lib/fm";
 import { moduleView, useHub, viewMeta, type MenuItem, type Tab, type View } from "../store/hub";
 import { Icon, type IconName } from "./icons";
+import { MacIcon } from "./MacIcons";
 import { MODULE, NAV, recordModule, type ModuleId } from "./modules";
 import { useStats } from "./stats";
 import { TabView } from "./TabView";
 import { Avatar, useNow } from "./ui";
 import { SyncChip, newForView } from "./Shell";
-import { GRADS } from "./Colour";
 
 const BAR = 30; // menu bar height
 const DOCK = 92; // space kept free for the dock
@@ -29,10 +29,6 @@ export function viewModule(v: View): ModuleId {
 }
 
 const DOCK_IDS: ModuleId[] = [...NAV.map((n) => n.id), "settings"];
-const tileGrad = (id: ModuleId) => {
-  const c = MODULE[id].color;
-  return `linear-gradient(160deg, color-mix(in srgb, ${c} 78%, #fff) 0%, ${c} 55%, color-mix(in srgb, ${c} 70%, #000) 100%)`;
-};
 
 function loadGeo(): Record<string, Geo> {
   try {
@@ -66,7 +62,7 @@ function Dock({ running, bounce, onPick, iconRef, onLaunchpad }: { running: Set<
         onClick={() => onPick(id)}
       >
         <span className="dk-tip">{id === "exams" ? "Exam & syllabus" : NAV.find((n) => n.id === id)?.label ?? MODULE[id].label}</span>
-        <span className="dk-icon" style={{ background: tileGrad(id) }}><Icon name={MODULE[id].icon} /></span>
+        <span className="dk-icon"><MacIcon id={id} /></span>
         <i className={`dk-dot ${running.has(id) ? "on" : ""}`} />
       </button>
     );
@@ -76,7 +72,7 @@ function Dock({ running, bounce, onPick, iconRef, onLaunchpad }: { running: Set<
       <div className="dock" onMouseMove={(e) => setMx(e.clientX)} onMouseLeave={() => setMx(null)}>
         <button className="dk-item" aria-label="Launchpad" ref={(el) => { refs.current.lp = el; }} style={{ ["--s" as string]: scale("lp") } as CSSProperties} onClick={onLaunchpad}>
           <span className="dk-tip">Launchpad</span>
-          <span className="dk-icon lp-icon"><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
+          <span className="dk-icon"><MacIcon id="launchpad" /></span>
           <i className="dk-dot" />
         </button>
         {DOCK_IDS.filter((id) => id !== "settings").map(item)}
@@ -131,7 +127,7 @@ function Win({ tab, geo, z, phase, focused, origin, onFocus, onGeo, onClose, onM
           <button className="l min" aria-label="Minimise window" onClick={onMin}><svg viewBox="0 0 10 10"><path d="M2 5h6" /></svg></button>
           <button className="l zoom" aria-label={geo.max ? "Restore window size" : "Zoom window"} onClick={onZoom}><svg viewBox="0 0 10 10"><path d="M3 7V3h4M7 3v4H3" /></svg></button>
         </div>
-        <div className="mw-title"><Icon name={meta.icon} />{meta.title}</div>
+        <div className="mw-title"><MacIcon id={viewModule(tab.view)} />{meta.title}</div>
       </div>
       <div className="mw-body">
         <TabView tab={tab} visible={phase !== "min"} />
@@ -147,22 +143,25 @@ function Widgets({ onOpen }: { onOpen: (v: View) => void }) {
   const s = useStats();
   const name = useHub((x) => str(x.settings.profile, "display_name", "Shiva Arul"));
   const now = useNow(30000);
+  const pct = Math.max(0, Math.min(100, s.exam.syllabusPct));
   return (
     <div className="widgets">
-      <button className="wdg big" onClick={() => onOpen(moduleView("dashboard"))}>
-        <div className="w-k">{now.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase()}</div>
+      <button className="wdg wcal" onClick={() => onOpen(moduleView("tasks"))}>
+        <div className="w-k red">{now.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase()}</div>
         <div className="w-day">{now.getDate()}</div>
-        <div className="w-s">Welcome back, {name.split(" ")[0]}</div>
+        <div className="w-s">{now.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
+        <div className="w-s dim">Welcome back, {name.split(" ")[0]}</div>
       </button>
-      <button className="wdg" style={{ background: `linear-gradient(135deg,${GRADS[1][0]},${GRADS[1][1]})` }} onClick={() => onOpen(moduleView("exams"))}>
-        <div className="w-k"><Icon name="flag" /> {s.exam.code || "Exam"}</div>
-        <div className="w-v">{s.exam.daysLeft ?? "—"}<small> days</small></div>
-        <div className="w-s">{s.exam.syllabusPct}% syllabus · readiness {s.exam.readiness}%</div>
+      <button className="wdg" onClick={() => onOpen(moduleView("exams"))}>
+        <div className="w-k purple">{s.exam.code || "Exam"}</div>
+        <div className="w-v">{s.exam.daysLeft ?? "—"}<small> days to go</small></div>
+        <div className="w-bar"><i style={{ width: `${pct}%` }} /></div>
+        <div className="w-s dim">{pct}% of syllabus · readiness {s.exam.readiness}%</div>
       </button>
-      <button className="wdg" style={{ background: `linear-gradient(135deg,${GRADS[2][0]},${GRADS[2][1]})` }} onClick={() => onOpen(moduleView("tasks"))}>
-        <div className="w-k"><Icon name="check" /> Today</div>
-        <div className="w-v">{s.tasks.dueToday}<small> task{s.tasks.dueToday === 1 ? "" : "s"}</small></div>
-        <div className="w-s">{s.tasks.open} open · {s.interview.due} quiz questions due</div>
+      <button className="wdg" onClick={() => onOpen(moduleView("tasks"))}>
+        <div className="w-k orange">Today</div>
+        <div className="w-v">{s.tasks.dueToday}<small> task{s.tasks.dueToday === 1 ? "" : "s"} due</small></div>
+        <div className="w-s dim">{s.tasks.open} open · {s.interview.due} quiz questions due</div>
       </button>
     </div>
   );
@@ -184,7 +183,7 @@ function Launchpad({ onPick, onClose, closing }: { onPick: (id: ModuleId) => voi
       <div className="lp-grid">
         {ids.map((id, i) => (
           <button key={id} className="lp-app" style={{ ["--i" as string]: i } as CSSProperties} onClick={(e) => { e.stopPropagation(); onPick(id); }}>
-            <span className="dk-icon" style={{ background: tileGrad(id) }}><Icon name={MODULE[id].icon} /></span>
+            <span className="dk-icon"><MacIcon id={id} /></span>
             <span className="lp-name">{id === "exams" ? "Exam & syllabus" : NAV.find((n) => n.id === id)?.label ?? MODULE[id].label}</span>
           </button>
         ))}
@@ -347,7 +346,7 @@ export function MacDesk() {
   ];
 
   return (
-    <div className="macdesk" style={wall ? { backgroundImage: `url("${wall}")` } : undefined}>
+    <div className={`macdesk ${wall ? "haswall" : ""}`} style={wall ? { backgroundImage: `url("${wall}")` } : undefined}>
       <header className="menubar">
         <button className="mb-mark" aria-label="SAP Learning Hub menu" onClick={menu([
           { label: "Settings…", icon: "gear", run: () => open(moduleView("settings"), "tab") },
